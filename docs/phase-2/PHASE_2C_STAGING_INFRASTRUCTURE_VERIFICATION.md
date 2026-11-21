@@ -4,8 +4,9 @@
 **Repository:** `https://github.com/Santhu7718/Audit-logger`  
 **Workspace:** `E:\wrkspc\Audit-logger`  
 **Branch:** `feature/phase-2-backend`  
-**Commit:** `b45f03e49a2b90c43edc258241b297b3867cd71c` (and subsequent documentation commit)  
-**Timestamp:** 2026-11-21T15:58:30+05:30  
+**Corrected Migration 0004 Commit:** `23990f38cdac29cb4d4c1d5c2653ca5278ea8a56`  
+**Base Implementation Commit:** `9bc01cc89e1d7def54d7c0e5237f7b651dd6013a`  
+**Timestamp:** 2026-11-21T16:08:00+05:30  
 **Overall Status:** **APPROVED FOR STAGING** / **PARTIALLY VERIFIED** (Separate Staging Environment Required for Remote Tests)
 
 ---
@@ -48,11 +49,36 @@ The pending migration file was hardened with the following four corrections befo
 
 ---
 
-## 4. Migration Application Result & History
+## 4. Migration Application Result & Verified Remote History
 
+A read-only query was performed against the linked Supabase remote project `uaelvqspfadmivpsmgca` via `npx supabase migration list --remote`.
+
+### 4.1 Verified Remote Migration History (`uaelvqspfadmivpsmgca`)
+- **Total Local Migrations:** 8
+- **Total Remote Migrations Applied:** 7
+- **Pending Migrations:** 1 (`20261121000004_fix_document_ownership_and_storage_policies.sql`)
+
+| Version | Migration File Name | Phase | Remote Timestamp (`uaelvqspfadmivpsmgca`) | Status on Existing Project |
+| :--- | :--- | :--- | :--- | :--- |
+| `20261120000001` | `20261120000001_initial_schema.sql` | Phase 2A | 2026-11-20 00:00:01 | **APPLIED** |
+| `20261120000002` | `20261120000002_row_level_security.sql` | Phase 2A | 2026-11-20 00:00:02 | **APPLIED** |
+| `20261120000003` | `20261120000003_reliable_audit_persistence.sql` | Phase 2A | 2026-11-20 00:00:03 | **APPLIED** |
+| `20261120000004` | `20261120000004_storage_setup.sql` | Phase 2A | 2026-11-20 00:00:04 | **APPLIED** |
+| `20261121000001` | `20261121000001_security_performance_hardening.sql` | Phase 2B | 2026-11-21 00:00:01 | **APPLIED** |
+| `20261121000002` | `20261121000002_restrict_audit_rpc_and_hardening.sql` | Phase 2B | 2026-11-21 00:00:02 | **APPLIED** |
+| `20261121000003` | `20261121000003_invitation_lifecycle.sql` | Phase 2B | 2026-11-21 00:00:03 | **APPLIED** |
+| `20261121000004` | `20261121000004_fix_document_ownership_and_storage_policies.sql` | Phase 2C | *(none - local only)* | **PENDING / UNAPPLIED** |
+
+> [!IMPORTANT]
+> **Resolution of Suffix "0004" Ambiguity:**
+> There are two distinct migrations with sequence number `...000004` in the repository:
+> 1. `20261120000004_storage_setup.sql` (Phase 2A Storage initialization, dated 2026-11-20): **Applied on remote**.
+> 2. `20261121000004_fix_document_ownership_and_storage_policies.sql` (Phase 2C remediation, dated 2026-11-21): **PENDING / UNAPPLIED**.
+> Migration `20261121000004` is strictly local and has **NOT** been applied to `uaelvqspfadmivpsmgca` or any other environment.
+
+### 4.2 Staging Environment Status
 | Environment | Project Ref | Applied Migrations | Status |
 | :--- | :--- | :--- | :--- |
-| **Existing Supabase (Protected)** | `uaelvqspfadmivpsmgca` | `20261120000001`<br>`20261120000002`<br>`20261120000003`<br>`20261120000004`<br>`20261121000001`<br>`20261121000002`<br>`20261121000003` | **UNMODIFIED** (Protected. Migration 0004 pending user approval). |
 | **Separate Staging Project** | *Pending User Provisioning* | — | **AWAITING STAGING CREATION** |
 
 ---
