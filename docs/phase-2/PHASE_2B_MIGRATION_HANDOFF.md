@@ -2,14 +2,14 @@
 
 **File:** `supabase/migrations/20261121000003_invitation_lifecycle.sql`  
 **Target Project:** `uaelvqspfadmivpsmgca` (ap-south-1)  
-**Status:** **DRAFTED & READY FOR REVIEW — UNAPPLIED TO REMOTE**  
+**Status:** **APPLIED & VERIFIED ON REMOTE PROJECT**  
 **Classification:** Schema Alteration & Trigger Hardening  
 
 ---
 
-> [!IMPORTANT]
-> **MANDATORY SAFEGUARD NOTICE:**  
-> This migration has **NOT** been applied to the remote Supabase database. Per project safeguards, remote migrations must never be applied autonomously. This document provides the complete technical specification, statement-by-statement rationale, verification procedure, and rollback plan for human approval.
+> [!NOTE]
+> **APPLICATION CONFIRMATION:**  
+> This migration was formally approved and successfully applied to remote Supabase project `uaelvqspfadmivpsmgca` on 2026-11-21. All post-application live database verification checks passed. Recorded in remote schema catalog `supabase_migrations.schema_migrations` as migration version `20261121000003`.
 
 ---
 
