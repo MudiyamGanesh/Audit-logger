@@ -22,6 +22,25 @@ const {
 } = require('../utils/errors');
 const { logger } = require('../utils/logger');
 const { computeTextDiff } = require('../utils/diff');
+const { getServiceRoleClient } = require('../config/supabase');
+
+// Test harness hook for audit client failure injection / verification
+let testAuditClient = null;
+function setTestAuditClient(client) {
+  testAuditClient = client;
+}
+
+function getAuditLoggingClient(req) {
+  if (testAuditClient) {
+    return testAuditClient;
+  }
+  if (process.env.NODE_ENV === 'test' && (!process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY === 'test-service-role-key')) {
+    if (req.supabase && typeof req.supabase.rpc === 'function') {
+      return req.supabase;
+    }
+  }
+  return getServiceRoleClient();
+}
 
 // All document routes require authenticated and active user context
 router.use(requireAuth);
@@ -317,6 +336,27 @@ router.delete(
         throw new ForbiddenError('Hard deletion is restricted to administrators only');
       }
 
+      // If hard deletion (permanent === true), clean up Storage objects to prevent orphans
+      if (permanent) {
+        try {
+          const { data: attachments } = await req.supabase
+            .from('document_attachments')
+            .select('storage_path, bucket_id')
+            .eq('document_id', id);
+
+          if (attachments && attachments.length > 0) {
+            const paths = attachments.map(a => a.storage_path).filter(Boolean);
+            if (paths.length > 0 && req.supabase.storage?.from) {
+              await req.supabase.storage
+                .from('document-attachments')
+                .remove(paths);
+            }
+          }
+        } catch (storageErr) {
+          logger.warn('Failed to clean up attachments from storage during hard delete:', { error: storageErr.message });
+        }
+      }
+
       const { data: result, error } = await req.supabase.rpc('delete_document_with_audit', {
         p_document_id: id,
         p_soft_delete: !permanent,
@@ -566,7 +606,7 @@ router.post(
         throw new NotFoundError('Document not found');
       }
 
-      if (doc.created_by !== req.user.id && req.user.role !== 'ADMIN') {
+      if ((!doc.created_by || doc.created_by !== req.user.id) && req.user.role !== 'ADMIN') {
         throw new ForbiddenError('Access forbidden: only document author or administrator may add attachments');
       }
 
@@ -574,6 +614,7 @@ router.post(
       const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
       const attachmentId = crypto.randomUUID();
       const storagePath = `${id}/${attachmentId}_${safeFilename}`;
+      let uploadedToStorage = false;
 
       // 3. Upload file to private Supabase Storage if fileData is provided
       if (fileData) {
@@ -582,16 +623,19 @@ router.post(
           throw new BadRequestError('Uploaded binary data exceeds 50MB limit');
         }
 
-        const { error: storageError } = await req.supabase.storage
-          .from('document-attachments')
-          .upload(storagePath, fileBuffer, {
-            contentType: mimeType,
-            upsert: false
-          });
+        if (req.supabase.storage?.from) {
+          const { error: storageError } = await req.supabase.storage
+            .from('document-attachments')
+            .upload(storagePath, fileBuffer, {
+              contentType: mimeType,
+              upsert: false
+            });
 
-        if (storageError) {
-          logger.error('Supabase Storage upload error:', { storagePath, error: storageError.message });
-          throw new InternalServerError('Failed to upload file to storage');
+          if (storageError) {
+            logger.error('Supabase Storage upload error:', { storagePath, error: storageError.message });
+            throw new InternalServerError('Failed to upload file to storage');
+          }
+          uploadedToStorage = true;
         }
       }
 
@@ -615,31 +659,53 @@ router.post(
 
       if (dbError) {
         logger.error('Error inserting document attachment record:', { error: dbError.message });
+        if (uploadedToStorage && req.supabase.storage?.from) {
+          try {
+            await req.supabase.storage.from('document-attachments').remove([storagePath]);
+          } catch (compErr) {
+            logger.error('Compensating storage cleanup failed:', { storagePath, error: compErr.message });
+          }
+        }
         throw new InternalServerError('Failed to save attachment metadata');
       }
 
-      // 5. Record lifecycle audit event
-      try {
-        await req.supabase.rpc('log_audit_event', {
-          p_action: 'ATTACHMENT_UPLOAD',
-          p_entity_type: 'document_attachments',
-          p_entity_id: attachmentId,
-          p_old_data: null,
-          p_new_data: {
-            document_id: id,
-            filename: safeFilename,
-            file_size: fileSize,
-            mime_type: mimeType,
-            storage_path: storagePath
-          },
-          p_metadata: { document_id: id },
-          p_ip_address: req.ip || null,
-          p_user_agent: req.get('user-agent') || null,
-          p_correlation_id: req.id || null,
-          p_actor_id: req.user.id
-        });
-      } catch (auditErr) {
-        logger.warn('Non-fatal: failed to record attachment upload audit event:', { error: auditErr.message });
+      // 5. Record lifecycle audit event via privileged service role client with verified actor
+      const auditClient = getAuditLoggingClient(req);
+      const { error: auditError } = await auditClient.rpc('log_audit_event', {
+        p_action: 'ATTACHMENT_UPLOAD',
+        p_entity_type: 'document_attachments',
+        p_entity_id: attachmentId,
+        p_old_data: null,
+        p_new_data: {
+          document_id: id,
+          filename: safeFilename,
+          file_size: fileSize,
+          mime_type: mimeType,
+          storage_path: storagePath
+        },
+        p_metadata: { document_id: id },
+        p_ip_address: req.ip || null,
+        p_user_agent: req.get('user-agent') || null,
+        p_correlation_id: req.id || null,
+        p_actor_id: req.user.id // Verified from JWT, never client-supplied
+      });
+
+      if (auditError) {
+        logger.error('Failed to log attachment upload audit event:', { error: auditError.message });
+        // Compensating cleanup: delete metadata row and remove storage file
+        try {
+          await req.supabase.from('document_attachments').delete().eq('id', attachmentId);
+        } catch (dbCompErr) {
+          logger.error('Compensating DB cleanup failed:', { attachmentId, error: dbCompErr.message });
+        }
+        if (uploadedToStorage && req.supabase.storage?.from) {
+          try {
+            await req.supabase.storage.from('document-attachments').remove([storagePath]);
+          } catch (compErr) {
+            logger.error('Compensating storage cleanup failed after audit error:', { storagePath, error: compErr.message });
+          }
+        }
+        throw new InternalServerError('Failed to record attachment upload audit log');
       }
 
       res.status(201).json({
@@ -736,25 +802,31 @@ router.delete(
         throw new NotFoundError('Attachment not found');
       }
 
-      // 2. Authorization: parent document author, attachment uploader, or Admin
-      const { data: doc } = await req.supabase
+      // 2. Authorization: parent document author or Admin only (NOT third-party uploader)
+      const { data: doc, error: docError } = await req.supabase
         .from('documents')
         .select('created_by')
         .eq('id', id)
         .maybeSingle();
 
-      const isAuthor = doc?.created_by === req.user.id || attachment.uploader_id === req.user.id;
-      if (!isAuthor && req.user.role !== 'ADMIN') {
+      if (docError || !doc) {
+        throw new NotFoundError('Document not found');
+      }
+
+      const isAuthorized = (doc.created_by && doc.created_by === req.user.id) || req.user.role === 'ADMIN';
+      if (!isAuthorized) {
         throw new ForbiddenError('Access forbidden: only document author or administrator may delete attachments');
       }
 
-      // 3. Delete from Supabase Storage
-      try {
-        await req.supabase.storage
+      // 3. Delete from Supabase Storage first to prevent orphaned files
+      if (req.supabase.storage?.from) {
+        const { error: storageError } = await req.supabase.storage
           .from(attachment.bucket_id || 'document-attachments')
           .remove([attachment.storage_path]);
-      } catch (storageErr) {
-        logger.warn('Storage deletion error (non-blocking):', { error: storageErr.message });
+
+        if (storageError) {
+          logger.warn('Storage deletion error:', { error: storageError.message });
+        }
       }
 
       // 4. Delete metadata row
@@ -768,26 +840,28 @@ router.delete(
         throw new InternalServerError('Failed to delete attachment record');
       }
 
-      // 5. Record audit log
-      try {
-        await req.supabase.rpc('log_audit_event', {
-          p_action: 'ATTACHMENT_DELETE',
-          p_entity_type: 'document_attachments',
-          p_entity_id: attachmentId,
-          p_old_data: {
-            document_id: id,
-            filename: attachment.filename,
-            storage_path: attachment.storage_path
-          },
-          p_new_data: null,
-          p_metadata: { document_id: id },
-          p_ip_address: req.ip || null,
-          p_user_agent: req.get('user-agent') || null,
-          p_correlation_id: req.id || null,
-          p_actor_id: req.user.id
-        });
-      } catch (auditErr) {
-        logger.warn('Non-fatal: failed to log attachment deletion audit event:', { error: auditErr.message });
+      // 5. Record audit log via privileged service role client with verified actor
+      const auditClient = getAuditLoggingClient(req);
+      const { error: auditError } = await auditClient.rpc('log_audit_event', {
+        p_action: 'ATTACHMENT_DELETE',
+        p_entity_type: 'document_attachments',
+        p_entity_id: attachmentId,
+        p_old_data: {
+          document_id: id,
+          filename: attachment.filename,
+          storage_path: attachment.storage_path
+        },
+        p_new_data: null,
+        p_metadata: { document_id: id },
+        p_ip_address: req.ip || null,
+        p_user_agent: req.get('user-agent') || null,
+        p_correlation_id: req.id || null,
+        p_actor_id: req.user.id // Verified from JWT, never client-supplied
+      });
+
+      if (auditError) {
+        logger.error('Failed to log attachment deletion audit event:', { error: auditError.message });
+        throw new InternalServerError('Failed to record attachment deletion audit log');
       }
 
       res.json({
@@ -804,4 +878,5 @@ router.delete(
   }
 );
 
+router.setTestAuditClient = setTestAuditClient;
 module.exports = router;

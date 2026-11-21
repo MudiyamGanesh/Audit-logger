@@ -26,8 +26,18 @@ app.use(helmetSecurity());
 // 3. Strict CORS Allowlist
 app.use(corsHandler());
 
-// 4. Body Parsing (CommandCode SEC-P2A-009: Tightened from 10mb to 1mb for JSON APIs)
-app.use(express.json({ limit: '1mb' }));
+// 4. Body Parsing
+// Route-scoped parsing: /api/v1/documents/:id/attachments accepts up to 70mb for 50mb base64 payload.
+// All other endpoints strictly remain capped at 1mb to prevent DoS attacks (SEC-P2A-009).
+const attachmentJsonParser = express.json({ limit: '70mb' });
+const globalJsonParser = express.json({ limit: '1mb' });
+
+app.use((req, res, next) => {
+  if (req.method === 'POST' && /\/api\/v1\/documents\/[^/]+\/attachments(\/.*)?$/.test(req.path)) {
+    return attachmentJsonParser(req, res, next);
+  }
+  return globalJsonParser(req, res, next);
+});
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 // 5. Request Logging & Correlation ID

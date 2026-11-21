@@ -25,22 +25,28 @@
 10. [`docs/phase-2/PHASE_2C_IMPLEMENTATION_REPORT.md`](file:///E:/wrkspc/Audit-logger/docs/phase-2/PHASE_2C_IMPLEMENTATION_REPORT.md) — Comprehensive technical specification and API contracts.
 11. [`docs/phase-2/PHASE_2C_TEST_REPORT.md`](file:///E:/wrkspc/Audit-logger/docs/phase-2/PHASE_2C_TEST_REPORT.md) — Complete test breakdown and evidence classification.
 12. [`docs/phase-2/MILESTONE_2C_COMPLETION_REPORT.md`](file:///E:/wrkspc/Audit-logger/docs/phase-2/MILESTONE_2C_COMPLETION_REPORT.md) — This report.
+13. [`supabase/migrations/20261121000004_fix_document_ownership_and_storage_policies.sql`](file:///E:/wrkspc/Audit-logger/supabase/migrations/20261121000004_fix_document_ownership_and_storage_policies.sql) — Corrective migration artifact for null-safe ownership and storage policies (local only, unapplied).
+14. [`backend/tests/security/phase2c_remediation.test.js`](file:///E:/wrkspc/Audit-logger/backend/tests/security/phase2c_remediation.test.js) — Focused regression tests for Phase 2C remediation (15 tests).
+15. [`docs/phase-2/PHASE_2C_SECURITY_REMEDIATION_REPORT.md`](file:///E:/wrkspc/Audit-logger/docs/phase-2/PHASE_2C_SECURITY_REMEDIATION_REPORT.md) — Targeted security and reliability remediation report.
 
 ### Files Modified:
 1. [`backend/src/routes/index.js`](file:///E:/wrkspc/Audit-logger/backend/src/routes/index.js) — Mounted `/documents` and `/audit-logs` routes; updated catalog.
 2. [`backend/src/middleware/auth.js`](file:///E:/wrkspc/Audit-logger/backend/src/middleware/auth.js) — Enabled `mockResult.supabase` injection for test isolation while preserving production `createUserClient(token)`.
-3. [`backend/tests/security/phase2a_adversarial.test.js`](file:///E:/wrkspc/Audit-logger/backend/tests/security/phase2a_adversarial.test.js) — Updated TC-01 to verify that mounted protected endpoints reject unauthenticated requests with HTTP 401.
-4. [`backend/tests/unit/health.test.js`](file:///E:/wrkspc/Audit-logger/backend/tests/unit/health.test.js) — Updated catalog test to verify mounted endpoints are advertised.
+3. [`backend/src/app.js`](file:///E:/wrkspc/Audit-logger/backend/src/app.js) — Scoped body parser: 70MB for attachments, 1MB global.
+4. [`backend/src/routes/documents.js`](file:///E:/wrkspc/Audit-logger/backend/src/routes/documents.js) — Attachment audit logging via service role, upload compensation, storage cleanup on hard delete, null-safe attachment authorization.
+5. [`backend/tests/security/phase2a_adversarial.test.js`](file:///E:/wrkspc/Audit-logger/backend/tests/security/phase2a_adversarial.test.js) — Updated TC-01 to verify that mounted protected endpoints reject unauthenticated requests with HTTP 401.
+6. [`backend/tests/unit/health.test.js`](file:///E:/wrkspc/Audit-logger/backend/tests/unit/health.test.js) — Updated catalog test to verify mounted endpoints are advertised.
 
 ---
 
 ## 3. Test Execution Summary
 
-- **Total Test Suites:** **20 passed, 20 total**
-- **Total Tests:** **185 passed, 185 total (0 failed)**
+- **Total Test Suites:** **21 passed, 21 total**
+- **Total Tests:** **200 passed, 200 total (0 failed)**
 - **Test Framework:** Jest 30.5.2 / Supertest 7.3.2
 
 ```
+PASS tests/security/phase2c_remediation.test.js (15 passed)
 PASS tests/security/phase2c_security_matrix.test.js (8 passed)
 PASS tests/security/phase2a_adversarial.test.js (38 passed)
 PASS tests/integration/auth_routes.test.js (28 passed)
@@ -62,9 +68,9 @@ PASS tests/unit/env.test.js (5 passed)
 PASS tests/unit/logger.test.js (3 passed)
 PASS tests/unit/errors.test.js (8 passed)
 
-Test Suites: 20 passed, 20 total
-Tests:       185 passed, 185 total
-Time:        23.114 s
+Test Suites: 21 passed, 21 total
+Tests:       200 passed, 200 total
+Time:        33.692 s
 ```
 
 ---
