@@ -4,6 +4,7 @@
 - **Milestone:** Milestone 2B — Authentication & Role-Based Authorization
 - **Status:** **COMPLETED & VERIFIED**
 - **Git Branch:** `feature/phase-2-backend`
+- **Implementation Commit:** `4a10f5ab06a51d0db140d473453b17153cc372e0`
 - **Parent Baseline Commit:** `e1a6c85e73e7b24c08eb6df2958eb96fdc81e215`
 - **Target Supabase Reference:** `uaelvqspfadmivpsmgca` (ap-south-1)
 - **Node Engine:** v24.12.0 / npm 11.6.2
@@ -18,10 +19,12 @@
 - [`backend/tests/unit/auth.test.js`](file:///E:/wrkspc/Audit-logger/backend/tests/unit/auth.test.js) — Unit tests for authentication and role evaluation.
 - [`backend/tests/integration/auth_routes.test.js`](file:///E:/wrkspc/Audit-logger/backend/tests/integration/auth_routes.test.js) — Integration tests for all auth routes and lifecycle transitions.
 - [`backend/tests/security/legacy_quarantine.test.js`](file:///E:/wrkspc/Audit-logger/backend/tests/security/legacy_quarantine.test.js) — CI security guard verifying that legacy MySQL prototype modules are quarantined and never imported.
+- [`backend/tests/security/auth_remediation.test.js`](file:///E:/wrkspc/Audit-logger/backend/tests/security/auth_remediation.test.js) — Security remediation regression suite verifying SEC-P2B-001, SEC-P2B-002, and SEC-P2B-003.
 - [`backend/quarantine/legacy-mysql/README.md`](file:///E:/wrkspc/Audit-logger/backend/quarantine/legacy-mysql/README.md) — Documentation of quarantined legacy files.
 - [`supabase/migrations/20261121000003_invitation_lifecycle.sql`](file:///E:/wrkspc/Audit-logger/supabase/migrations/20261121000003_invitation_lifecycle.sql) — Versioned migration drafting the `INVITED` lifecycle constraint and trigger updates (presented for user approval).
 - [`docs/phase-2/PHASE_2A_REMEDIATION_REPORT.md`](file:///E:/wrkspc/Audit-logger/docs/phase-2/PHASE_2A_REMEDIATION_REPORT.md) — Complete remediation log for Codex & Command Code 2A findings.
 - [`docs/phase-2/PHASE_2B_AUTH_REPORT.md`](file:///E:/wrkspc/Audit-logger/docs/phase-2/PHASE_2B_AUTH_REPORT.md) — Comprehensive authentication architecture, RBAC matrix, and lifecycle runbook.
+- [`docs/phase-2/PHASE_2B_SECURITY_REMEDIATION_REPORT.md`](file:///E:/wrkspc/Audit-logger/docs/phase-2/PHASE_2B_SECURITY_REMEDIATION_REPORT.md) — Independent review remediation evidence (SEC-P2B-001, SEC-P2B-002, SEC-P2B-003).
 - [`docs/phase-2/MILESTONE_2B_COMPLETION_REPORT.md`](file:///E:/wrkspc/Audit-logger/docs/phase-2/MILESTONE_2B_COMPLETION_REPORT.md) — This report.
 
 ### Files Modified:
@@ -43,12 +46,13 @@
 
 - **Test Framework:** Jest 30.5.2 with Supertest 7.3.2
 - **Command:** `npm test` (executed inside `backend/`)
-- **Total Test Suites:** **14 passed, 14 total**
-- **Total Tests:** **105 passed, 105 total (0 failed)**
+- **Total Test Suites:** **15 passed, 15 total**
+- **Total Tests:** **127 passed, 127 total (0 failed)**
 
 ```
-PASS tests/integration/auth_routes.test.js (14 passed)
+PASS tests/security/auth_remediation.test.js (15 passed)
 PASS tests/security/phase2a_adversarial.test.js (38 passed)
+PASS tests/integration/auth_routes.test.js (18 passed)
 PASS tests/security/legacy_quarantine.test.js (3 passed)
 PASS tests/unit/auth.test.js (11 passed)
 PASS tests/unit/health.test.js (7 passed)
@@ -62,8 +66,8 @@ PASS tests/unit/env.test.js (5 passed)
 PASS tests/unit/errors.test.js (8 passed)
 PASS tests/unit/logger.test.js (3 passed)
 
-Test Suites: 14 passed, 14 total
-Tests:       105 passed, 105 total
+Test Suites: 15 passed, 15 total
+Tests:       127 passed, 127 total
 ```
 
 ---
@@ -85,7 +89,7 @@ Tests:       105 passed, 105 total
 In accordance with mandatory safeguards ("Do not silently change remote Auth settings or apply destructive database migrations. Present the required Supabase configuration and migration changes for approval before applying them"):
 
 ### Planned Migration: `20261121000003_invitation_lifecycle.sql`
-- **Objective:** Enable the `INVITED` status in `public.profiles` and configure `handle_new_auth_user()` to default to `INVITED` status for invited users.
+- **Objective:** Enable the `INVITED` status in `public.profiles` and configure `handle_new_auth_user()` to default to `INVITED` status for invited users, with strict `role = 'USER'` default.
 - **DDL to apply:**
   ```sql
   ALTER TABLE public.profiles
@@ -102,14 +106,8 @@ In accordance with mandatory safeguards ("Do not silently change remote Auth set
   SET search_path = public, pg_temp
   AS $$
   DECLARE
-    v_role TEXT;
     v_display_name TEXT;
   BEGIN
-    v_role := COALESCE(NEW.raw_user_meta_data->>'role', 'USER');
-    IF v_role NOT IN ('ADMIN', 'AUDITOR', 'USER') THEN
-      v_role := 'USER';
-    END IF;
-
     v_display_name := COALESCE(
       NEW.raw_user_meta_data->>'display_name',
       split_part(NEW.email, '@', 1)
@@ -120,8 +118,10 @@ In accordance with mandatory safeguards ("Do not silently change remote Auth set
       NEW.id,
       NEW.email,
       v_display_name,
-      v_role,
-      CASE WHEN NEW.confirmed_at IS NOT NULL THEN 'ACTIVE' ELSE 'INVITED' END
+      'USER',   -- Strictly default to least-privileged USER; role promotion is exclusively via backend admin API
+      'INVITED' -- Invariant: EVERY newly created profile strictly begins with status 'INVITED'.
+                -- Email confirmation alone MUST NOT activate an account.
+                -- Only the explicitly authorized POST /api/v1/auth/activate flow transitions to 'ACTIVE'.
     )
     ON CONFLICT (id) DO UPDATE
       SET email = EXCLUDED.email,

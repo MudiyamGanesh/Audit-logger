@@ -21,6 +21,8 @@ describe('Security Remediation Suite (SEC-P2B-001, SEC-P2B-002, SEC-P2B-003)', (
   const normalUserId = '22222222-2222-4222-8222-222222222222';
   const unconfirmedId = '33333333-3333-4333-8333-333333333333';
   const confirmedInvitedId = '44444444-4444-4444-8444-444444444444';
+  const suspendedId = '55555555-5555-4555-8555-555555555555';
+  const deactivatedId = '66666666-6666-4666-8666-666666666666';
 
   beforeAll(() => {
     setMockUserResolver(async (token) => {
@@ -46,6 +48,18 @@ describe('Security Remediation Suite (SEC-P2B-001, SEC-P2B-002, SEC-P2B-003)', (
         return {
           authUser: { id: confirmedInvitedId, email: 'confirmed@system.local', confirmed_at: '2026-11-21T08:30:00Z' },
           profile: { id: confirmedInvitedId, email: 'confirmed@system.local', role: 'USER', status: 'INVITED', confirmedAt: '2026-11-21T08:30:00Z' }
+        };
+      }
+      if (token === 'suspended-jwt') {
+        return {
+          authUser: { id: suspendedId, email: 'suspended@system.local', confirmed_at: '2026-11-20T00:00:00Z' },
+          profile: { id: suspendedId, email: 'suspended@system.local', role: 'USER', status: 'SUSPENDED', confirmedAt: '2026-11-20T00:00:00Z' }
+        };
+      }
+      if (token === 'deactivated-jwt') {
+        return {
+          authUser: { id: deactivatedId, email: 'deactivated@system.local', confirmed_at: '2026-11-20T00:00:00Z' },
+          profile: { id: deactivatedId, email: 'deactivated@system.local', role: 'USER', status: 'DEACTIVATED', confirmedAt: '2026-11-20T00:00:00Z' }
         };
       }
       return null;
@@ -76,6 +90,37 @@ describe('Security Remediation Suite (SEC-P2B-001, SEC-P2B-002, SEC-P2B-003)', (
       expect(migrationSql).toMatch(/ON CONFLICT \(id\) DO UPDATE\s+SET email = EXCLUDED.email,\s+display_name = EXCLUDED.display_name,\s+updated_at = NOW\(\);/);
       expect(migrationSql).not.toMatch(/role = EXCLUDED\.role/);
       expect(migrationSql).not.toMatch(/status = EXCLUDED\.status/);
+    });
+
+    it('confirms trigger unconditionally assigns status = INVITED and never assigns ACTIVE based on email confirmation', () => {
+      const migrationPath = path.join(
+        __dirname,
+        '../../../supabase/migrations/20261121000003_invitation_lifecycle.sql'
+      );
+      const migrationSql = fs.readFileSync(migrationPath, 'utf8');
+
+      // Must NOT contain conditional logic assigning ACTIVE on confirmed_at
+      expect(migrationSql).not.toMatch(/WHEN NEW\.confirmed_at/);
+      expect(migrationSql).not.toMatch(/THEN 'ACTIVE'/);
+
+      // Must strictly insert 'INVITED' as status
+      expect(migrationSql).toMatch(/'INVITED'\s*--\s*Invariant:\s*EVERY newly created profile strictly begins with status 'INVITED'/);
+
+      // Trigger function must NOT reference confirmed_at or email_confirmed_at anywhere
+      expect(migrationSql).not.toMatch(/handle_new_auth_user[\s\S]*?(?:confirmed_at|email_confirmed_at)/);
+    });
+
+    it('confirms trigger preserves existing AUDITOR role and INVITED status on conflict', () => {
+      const migrationPath = path.join(
+        __dirname,
+        '../../../supabase/migrations/20261121000003_invitation_lifecycle.sql'
+      );
+      const migrationSql = fs.readFileSync(migrationPath, 'utf8');
+
+      // ON CONFLICT must only update display fields, preserving AUDITOR role and INVITED status
+      expect(migrationSql).toMatch(/ON CONFLICT \(id\) DO UPDATE\s+SET email = EXCLUDED\.email,\s+display_name = EXCLUDED\.display_name,\s+updated_at = NOW\(\);/);
+      expect(migrationSql).not.toMatch(/role\s*=\s*EXCLUDED\.role/);
+      expect(migrationSql).not.toMatch(/status\s*=\s*EXCLUDED\.status/);
     });
   });
 
@@ -164,6 +209,46 @@ describe('Security Remediation Suite (SEC-P2B-001, SEC-P2B-002, SEC-P2B-003)', (
       // Caller account is activated, attackerPayload userId is ignored
       expect(res.status).toBe(200);
       expect(res.body.status).toBe('ACTIVE');
+    });
+
+    it('confirms email confirmation alone cannot activate an account or grant API access', async () => {
+      // User has confirmed email timestamp but status remains INVITED
+      const res = await request(app)
+        .get('/api/v1/auth/me')
+        .set('Authorization', 'Bearer confirmed-invited-jwt');
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+      expect(res.body.error.message).toMatch(/Account invitation pending activation/);
+    });
+
+    it('blocks suspended account from self-activating', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/activate')
+        .set('Authorization', 'Bearer suspended-jwt');
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toMatch(/Suspended accounts cannot be self-activated/);
+    });
+
+    it('blocks deactivated account from self-activating', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/activate')
+        .set('Authorization', 'Bearer deactivated-jwt');
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toMatch(/Deactivated accounts cannot be activated/);
+    });
+
+    it('confirms repeated activation attempt by active user is idempotent and returns 200 without role modification', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/activate')
+        .set('Authorization', 'Bearer user-jwt');
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.status).toBe('ACTIVE');
+      expect(res.body.message).toMatch(/already active/);
     });
   });
 });

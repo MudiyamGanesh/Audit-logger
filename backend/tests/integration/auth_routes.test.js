@@ -10,6 +10,8 @@ describe('Routes: Authentication & Account Lifecycle Integration (/api/v1/auth)'
   const invitedUserId = '44444444-4444-4444-8444-444444444444';
   const unconfirmedInvitedUserId = '44444444-4444-4444-8444-555555555555';
   const suspendedUserId = '55555555-5555-4555-8555-555555555555';
+  const deactivatedUserId = '66666666-6666-4666-8666-666666666666';
+  const invitedAuditorId = '77777777-7777-4777-8777-777777777777';
 
   const mockUsers = {
     'admin-token': {
@@ -28,6 +30,10 @@ describe('Routes: Authentication & Account Lifecycle Integration (/api/v1/auth)'
       authUser: { id: invitedUserId, email: 'invited@example.com', confirmed_at: '2026-11-21T08:00:00Z' },
       profile: { id: invitedUserId, email: 'invited@example.com', display_name: 'Invited User', role: 'USER', status: 'INVITED', confirmedAt: '2026-11-21T08:00:00Z' }
     },
+    'invited-auditor-confirmed-token': {
+      authUser: { id: invitedAuditorId, email: 'auditor-invite@example.com', confirmed_at: '2026-11-21T08:00:00Z' },
+      profile: { id: invitedAuditorId, email: 'auditor-invite@example.com', display_name: 'Invited Auditor', role: 'AUDITOR', status: 'INVITED', confirmedAt: '2026-11-21T08:00:00Z' }
+    },
     'invited-unconfirmed-token': {
       authUser: { id: unconfirmedInvitedUserId, email: 'unconfirmed@example.com', confirmed_at: null },
       profile: { id: unconfirmedInvitedUserId, email: 'unconfirmed@example.com', display_name: 'Unconfirmed User', role: 'USER', status: 'INVITED', confirmedAt: null }
@@ -35,6 +41,10 @@ describe('Routes: Authentication & Account Lifecycle Integration (/api/v1/auth)'
     'suspended-token': {
       authUser: { id: suspendedUserId, email: 'suspended@example.com', confirmed_at: '2026-11-20T10:00:00Z' },
       profile: { id: suspendedUserId, email: 'suspended@example.com', display_name: 'Suspended User', role: 'USER', status: 'SUSPENDED', confirmedAt: '2026-11-20T10:00:00Z' }
+    },
+    'deactivated-token': {
+      authUser: { id: deactivatedUserId, email: 'deactivated@example.com', confirmed_at: '2026-11-20T10:00:00Z' },
+      profile: { id: deactivatedUserId, email: 'deactivated@example.com', display_name: 'Deactivated User', role: 'USER', status: 'DEACTIVATED', confirmedAt: '2026-11-20T10:00:00Z' }
     }
   };
 
@@ -197,6 +207,25 @@ describe('Routes: Authentication & Account Lifecycle Integration (/api/v1/auth)'
 
       expect(res.status).toBe(400);
       expect(res.body.error.message).toMatch(/Suspended accounts cannot be self-activated/);
+    });
+
+    it('prevents deactivated account from self-activating', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/activate')
+        .set('Authorization', 'Bearer deactivated-token');
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toMatch(/Deactivated accounts cannot be activated/);
+    });
+
+    it('activates confirmed invited auditor and retains AUDITOR role', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/activate')
+        .set('Authorization', 'Bearer invited-auditor-confirmed-token');
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.status).toBe('ACTIVE');
     });
 
     it('prevents cross-account activation: caller cannot activate another user by passing a payload ID', async () => {

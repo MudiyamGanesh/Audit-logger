@@ -3,16 +3,17 @@
 **Project:** Intelligent Audit Log Anomaly Detection and Incident Reasoning System  
 **Implementation Branch:** `feature/phase-2-backend`  
 **Base Commit:** `671f9501c2863ee6fe3edeba5acfded61f50d8d1`  
-**Test Suite:** 15 test suites passed, 119 tests passed, 0 failed
+**Test Suite:** 15 test suites passed, 127 tests passed, 0 failed
 
 ---
 
 ## 1. Executive Summary
 
-This remediation resolves the three security findings identified during the Phase 2B independent review:
+This remediation resolves the three security findings identified during the Phase 2B independent review and enforces the strict invitation onboarding lifecycle:
 1. **SEC-P2B-001 (HIGH):** Database trigger `handle_new_auth_user()` eliminated role extraction from client-writable `raw_user_meta_data`, hardcoding default `'USER'`.
 2. **SEC-P2B-002 (MEDIUM):** Invitation endpoint restricted strictly to `USER` and `AUDITOR` roles. Email invitation of `ADMIN` accounts is prohibited.
 3. **SEC-P2B-003 (LOW):** Account activation requires verified email confirmation timestamp (`confirmed_at`) from Supabase Auth before transitioning to `ACTIVE`.
+4. **Invitation Lifecycle Invariant:** Database trigger unconditionally sets `status = 'INVITED'`, ensuring email confirmation alone cannot activate an account. Transition to `ACTIVE` is strictly mediated by the authorized `POST /api/v1/auth/activate` endpoint.
 
 Zero remote Supabase changes were executed; the remote production database remains pristine.
 
@@ -24,14 +25,14 @@ Zero remote Supabase changes were executed; the remote production database remai
 * **Root Cause:** The drafted migration previously assigned roles via `COALESCE(NEW.raw_user_meta_data->>'role', 'USER')`. In Supabase Auth, `raw_user_meta_data` is client-writable if public signup is reachable, posing an elevation risk.
 * **Remediation Applied in [`supabase/migrations/20261121000003_invitation_lifecycle.sql`](file:///E:/wrkspc/Audit-logger/supabase/migrations/20261121000003_invitation_lifecycle.sql):**
   * Completely removed `raw_user_meta_data->>'role'`.
-  * Set trigger default role strictly to `'USER'`.
+  * Set trigger default role strictly to `'USER'` and default status unconditionally to `'INVITED'` (eliminating `CASE WHEN NEW.confirmed_at IS NOT NULL THEN 'ACTIVE'`).
   * Preserved the `ON CONFLICT (id) DO UPDATE` clause to update only `email`, `display_name`, and `updated_at`. The trigger purposefully **never overwrites `role` or `status`**, protecting any administrator-approved role or status set by the backend invitation flow.
   * Role promotion to `AUDITOR` occurs strictly via the administrator invitation endpoint ([`POST /api/v1/auth/invite`](file:///E:/wrkspc/Audit-logger/backend/src/routes/auth.js#L54-L123)) running with validated `service_role` credentials.
 * **Cooperation Workflow:**
   1. Admin invites a user via `POST /api/v1/auth/invite` with validated role (e.g., `AUDITOR`).
   2. Backend dispatches invite via Supabase Auth Admin API and upserts `public.profiles` with `role = 'AUDITOR'`, `status = 'INVITED'`.
   3. When the user confirms email and trigger fires, `ON CONFLICT (id) DO UPDATE` updates display metadata but preserves `role = 'AUDITOR'` and `status = 'INVITED'`.
-  4. If an uninvited user ever signed up publicly, the trigger would assign `role = 'USER'` and `status = 'INVITED'`, preventing any administrative elevation.
+  4. If an uninvited user ever signed up publicly, the trigger unconditionally assigns `role = 'USER'` and `status = 'INVITED'`, preventing administrative elevation and accidental account activation.
 * **Regression Tests:** Verified in [`backend/tests/security/auth_remediation.test.js`](file:///E:/wrkspc/Audit-logger/backend/tests/security/auth_remediation.test.js#L57-L77).
 
 ---
@@ -64,13 +65,12 @@ Zero remote Supabase changes were executed; the remote production database remai
 
 ```
 Test Suites: 15 passed, 15 total
-Tests:       119 passed, 119 total (0 failed)
+Tests:       127 passed, 127 total (0 failed)
 Snapshots:   0 total
-Time:        17.764 s
 Ran all test suites.
 
-PASS tests/security/auth_remediation.test.js (8 passed)
-PASS tests/integration/auth_routes.test.js (16 passed)
+PASS tests/security/auth_remediation.test.js (15 passed)
+PASS tests/integration/auth_routes.test.js (18 passed)
 PASS tests/unit/auth.test.js (11 passed)
 PASS tests/security/phase2a_adversarial.test.js (38 passed)
 PASS tests/security/legacy_quarantine.test.js (3 passed)
