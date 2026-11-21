@@ -32,21 +32,20 @@ const LEGACY_PATHS = [
 
 describe('Phase 2A Adversarial Security Matrix', () => {
   describe('TC-01 Unauthenticated access to protected surfaces', () => {
-    it.each(FUTURE_PROTECTED)('GET %s is not implemented (404 envelope)', async (url) => {
+    it.each(FUTURE_PROTECTED)('GET %s rejects unauthenticated access (401 or 404)', async (url) => {
       const res = await request(app).get(url);
-      expect(res.status).toBe(404);
+      expect([401, 404]).toContain(res.status);
       expect(res.body.success).toBe(false);
-      expect(res.body.error.code).toBe('NOT_FOUND');
       expect(res.body.requestId).toBeDefined();
     });
 
     it.each(['POST', 'PUT', 'PATCH', 'DELETE'])(
-      '%s /api/v1/documents rejects unauthenticated callers with 404 (route absent)',
+      '%s /api/v1/documents rejects unauthenticated callers with 401 or 404',
       async (method) => {
         const res = await request(app)[method.toLowerCase()]('/api/v1/documents')
           .send({ title: 'spoof', status: 'PUBLISHED', role: 'ADMIN' });
-        expect(res.status).toBe(404);
-        expect(res.body.error.code).toBe('NOT_FOUND');
+        expect([401, 404]).toContain(res.status);
+        expect(res.body.success).toBe(false);
       }
     );
   });

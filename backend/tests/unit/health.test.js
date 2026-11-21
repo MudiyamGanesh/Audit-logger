@@ -49,9 +49,9 @@ describe('Routes: Health & Readiness Endpoints', () => {
     expect(res.body.endpoints).toBeDefined();
     expect(res.body.endpoints.health).toBe('/api/v1/health');
     expect(res.body.endpoints.auth).toBeDefined();
-    // Confirms unmounted future routes are NOT advertised prematurely
-    expect(res.body.endpoints.documents).toBeUndefined();
-    expect(res.body.endpoints.auditLogs).toBeUndefined();
+    // Confirms mounted routes are accurately advertised in catalog
+    expect(res.body.endpoints.documents).toBeDefined();
+    expect(res.body.endpoints.auditLogs).toBeDefined();
   });
 
   it('GET /api/legacy-route triggers 400 version warning (Codex F-04)', async () => {

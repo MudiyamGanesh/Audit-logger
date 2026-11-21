@@ -54,7 +54,7 @@ async function requireAuth(req, res, next) {
       };
       req.token = token;
       try {
-        req.supabase = createUserClient(token);
+        req.supabase = mockResult.supabase || createUserClient(token);
       } catch {
         req.supabase = null;
       }
