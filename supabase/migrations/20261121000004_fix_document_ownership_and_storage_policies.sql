@@ -6,15 +6,19 @@
 -- Objective:
 -- 1. Fix nullable created_by ownership check in update_document_with_audit and
 --    delete_document_with_audit using null-safe IS DISTINCT FROM comparison.
--- 2. Enforce active-user requirement (public.is_active_user()) consistently across
---    Storage policies and document_attachments RLS policies, preventing suspended,
---    deactivated, or invited users from selecting, inserting, or deleting attachments.
--- 3. Align Storage deletion and document_attachments deletion permissions so only
+-- 2. Enforce fail-closed SQL three-valued logic checks (IS NOT TRUE) on
+--    public.is_active_user() and public.is_admin() in protected RPCs.
+-- 3. Enforce active-user requirement (public.is_active_user()) consistently across
+--    all Storage policies (SELECT, INSERT, DELETE) on storage.objects for the
+--    private 'document-attachments' bucket.
+-- 4. Align Storage deletion and document_attachments deletion permissions so only
 --    the parent document author (active) or administrator can delete attachments.
+-- 5. Restrict document_attachments INSERT to active users where uploader_id matches
+--    the authenticated caller (or caller is admin).
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
--- 1. FIX NULL-SAFE OWNERSHIP IN update_document_with_audit
+-- 1. FIX NULL-SAFE OWNERSHIP & FAIL-CLOSED CHECKS IN update_document_with_audit
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.update_document_with_audit(
   p_document_id UUID,
@@ -30,7 +34,7 @@ CREATE OR REPLACE FUNCTION public.update_document_with_audit(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_user_id UUID;
@@ -44,7 +48,8 @@ BEGIN
     RAISE EXCEPTION 'Authentication required to update documents';
   END IF;
 
-  IF NOT public.is_active_user() THEN
+  -- Fail-closed active user evaluation (safe against NULL in three-valued logic)
+  IF public.is_active_user() IS NOT TRUE THEN
     RAISE EXCEPTION 'Account is not active';
   END IF;
 
@@ -59,8 +64,9 @@ BEGIN
   END IF;
 
   -- Null-safe authorization check: only document author or administrator may update
-  -- Using IS DISTINCT FROM ensures documents with created_by IS NULL cannot be updated by non-admins
-  IF (v_old_doc.created_by IS DISTINCT FROM v_user_id) AND NOT public.is_admin() THEN
+  -- Using IS DISTINCT FROM and IS NOT TRUE ensures documents with created_by IS NULL
+  -- or NULL admin evaluation cannot be updated by non-admins
+  IF (v_old_doc.created_by IS DISTINCT FROM v_user_id) AND (public.is_admin() IS NOT TRUE) THEN
     RAISE EXCEPTION 'Permission denied: only document author or administrator may update this document';
   END IF;
 
@@ -122,7 +128,7 @@ REVOKE ALL ON FUNCTION public.update_document_with_audit(UUID, TEXT, TEXT, TEXT,
 GRANT EXECUTE ON FUNCTION public.update_document_with_audit(UUID, TEXT, TEXT, TEXT, TEXT, JSONB, TEXT, TEXT, TEXT) TO authenticated;
 
 -- -----------------------------------------------------------------------------
--- 2. FIX NULL-SAFE OWNERSHIP IN delete_document_with_audit
+-- 2. FIX NULL-SAFE OWNERSHIP & FAIL-CLOSED CHECKS IN delete_document_with_audit
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.delete_document_with_audit(
   p_document_id UUID,
@@ -134,7 +140,7 @@ CREATE OR REPLACE FUNCTION public.delete_document_with_audit(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_user_id UUID;
@@ -146,7 +152,8 @@ BEGIN
     RAISE EXCEPTION 'Authentication required to delete documents';
   END IF;
 
-  IF NOT public.is_active_user() THEN
+  -- Fail-closed active user evaluation (safe against NULL in three-valued logic)
+  IF public.is_active_user() IS NOT TRUE THEN
     RAISE EXCEPTION 'Account is not active';
   END IF;
 
@@ -161,8 +168,9 @@ BEGIN
   END IF;
 
   -- Null-safe authorization check: only document author or administrator may delete
-  -- Using IS DISTINCT FROM ensures documents with created_by IS NULL cannot be deleted by non-admins
-  IF (v_doc.created_by IS DISTINCT FROM v_user_id) AND NOT public.is_admin() THEN
+  -- Using IS DISTINCT FROM and IS NOT TRUE ensures documents with created_by IS NULL
+  -- or NULL admin evaluation cannot be deleted by non-admins
+  IF (v_doc.created_by IS DISTINCT FROM v_user_id) AND (public.is_admin() IS NOT TRUE) THEN
     RAISE EXCEPTION 'Permission denied: only document author or administrator may delete this document';
   END IF;
 
@@ -189,8 +197,8 @@ BEGIN
 
     RETURN jsonb_build_object('success', true, 'id', p_document_id, 'action', 'SOFT_DELETE');
   ELSE
-    -- Hard Deletion: Admin-only privilege
-    IF NOT public.is_admin() THEN
+    -- Hard Deletion: Admin-only privilege with fail-closed check
+    IF public.is_admin() IS NOT TRUE THEN
       RAISE EXCEPTION 'Hard deletion is restricted to administrators only';
     END IF;
 
@@ -221,8 +229,9 @@ GRANT EXECUTE ON FUNCTION public.delete_document_with_audit(UUID, BOOLEAN, TEXT,
 -- 3. HARDEN STORAGE RLS POLICIES WITH is_active_user()
 -- -----------------------------------------------------------------------------
 
--- Drop existing storage policies
+-- Drop existing storage policies on storage.objects for document-attachments
 DROP POLICY IF EXISTS "storage_attachments_select_policy" ON storage.objects;
+DROP POLICY IF EXISTS "storage_attachments_insert_policy" ON storage.objects;
 DROP POLICY IF EXISTS "storage_attachments_delete_policy" ON storage.objects;
 
 -- Recreate storage_attachments_select_policy requiring active account
@@ -244,7 +253,26 @@ CREATE POLICY "storage_attachments_select_policy"
     )
   );
 
--- Recreate storage_attachments_delete_policy requiring active account
+-- Recreate storage_attachments_insert_policy requiring active account and author or admin
+CREATE POLICY "storage_attachments_insert_policy"
+  ON storage.objects
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    bucket_id = 'document-attachments' AND
+    public.is_active_user() AND
+    (
+      public.is_admin() OR
+      EXISTS (
+        SELECT 1 FROM public.documents d
+        WHERE d.id::text = (storage.foldername(name))[1]
+          AND d.created_by = auth.uid()
+          AND d.deleted_at IS NULL
+      )
+    )
+  );
+
+-- Recreate storage_attachments_delete_policy requiring active account and author or admin
 CREATE POLICY "storage_attachments_delete_policy"
   ON storage.objects
   FOR DELETE
@@ -296,11 +324,14 @@ CREATE POLICY "doc_attachments_insert_policy"
     public.is_active_user() AND
     (
       public.is_admin() OR
-      EXISTS (
-        SELECT 1 FROM public.documents d
-        WHERE d.id = document_id
-          AND d.created_by = auth.uid()
-          AND d.deleted_at IS NULL
+      (
+        uploader_id = auth.uid() AND
+        EXISTS (
+          SELECT 1 FROM public.documents d
+          WHERE d.id = document_id
+            AND d.created_by = auth.uid()
+            AND d.deleted_at IS NULL
+        )
       )
     )
   );
