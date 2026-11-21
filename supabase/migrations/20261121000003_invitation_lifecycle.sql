@@ -2,6 +2,12 @@
 -- Migration: 20261121000003_invitation_lifecycle.sql
 -- Description: Phase 2B Invitation Lifecycle & Role-Based Onboarding Hardening
 -- Lifecycle: INVITED -> ACTIVE -> SUSPENDED (or DEACTIVATED)
+--
+-- Security Fix (SEC-P2B-001):
+-- Strictly hardcode role = 'USER' in the database trigger. Never trust
+-- client-supplied raw_user_meta_data for role assignment.
+-- The trusted administrator-approved role (e.g. 'AUDITOR') is assigned exclusively
+-- by the backend POST /api/v1/auth/invite endpoint using service-role upsert.
 -- =============================================================================
 
 -- 1. Expand profiles status check constraint to include 'INVITED'
@@ -12,7 +18,8 @@ ALTER TABLE public.profiles
   ADD CONSTRAINT chk_profiles_status
   CHECK (status IN ('INVITED', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED'));
 
--- 2. Update auth integration trigger to support invited status and assigned role
+-- 2. Update auth integration trigger
+-- NEVER trust client-supplied metadata for role assignment!
 CREATE OR REPLACE FUNCTION public.handle_new_auth_user()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -20,15 +27,8 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-  v_role TEXT;
   v_display_name TEXT;
 BEGIN
-  -- Extract and validate requested role from metadata (only permitted values)
-  v_role := COALESCE(NEW.raw_user_meta_data->>'role', 'USER');
-  IF v_role NOT IN ('ADMIN', 'AUDITOR', 'USER') THEN
-    v_role := 'USER';
-  END IF;
-
   v_display_name := COALESCE(
     NEW.raw_user_meta_data->>'display_name',
     split_part(NEW.email, '@', 1)
@@ -39,8 +39,7 @@ BEGIN
     NEW.id,
     NEW.email,
     v_display_name,
-    v_role,
-    -- Default to INVITED status unless email is confirmed at creation
+    'USER', -- Strictly default to least-privileged USER; role promotion is exclusively via backend admin API
     CASE
       WHEN NEW.confirmed_at IS NOT NULL THEN 'ACTIVE'
       ELSE 'INVITED'
@@ -50,6 +49,8 @@ BEGIN
     SET email = EXCLUDED.email,
         display_name = EXCLUDED.display_name,
         updated_at = NOW();
+    -- Note: ON CONFLICT purposefully does NOT update role or status, preserving
+    -- any administrator-approved role or status already set by the backend invitation flow.
 
   RETURN NEW;
 END;

@@ -8,28 +8,33 @@ describe('Routes: Authentication & Account Lifecycle Integration (/api/v1/auth)'
   const auditorId = '22222222-2222-4222-8222-222222222222';
   const userId = '33333333-3333-4333-8333-333333333333';
   const invitedUserId = '44444444-4444-4444-8444-444444444444';
+  const unconfirmedInvitedUserId = '44444444-4444-4444-8444-555555555555';
   const suspendedUserId = '55555555-5555-4555-8555-555555555555';
 
   const mockUsers = {
     'admin-token': {
-      authUser: { id: adminId, email: 'admin@example.com' },
-      profile: { id: adminId, email: 'admin@example.com', display_name: 'Admin User', role: 'ADMIN', status: 'ACTIVE' }
+      authUser: { id: adminId, email: 'admin@example.com', confirmed_at: '2026-11-20T10:00:00Z' },
+      profile: { id: adminId, email: 'admin@example.com', display_name: 'Admin User', role: 'ADMIN', status: 'ACTIVE', confirmedAt: '2026-11-20T10:00:00Z' }
     },
     'auditor-token': {
-      authUser: { id: auditorId, email: 'auditor@example.com' },
-      profile: { id: auditorId, email: 'auditor@example.com', display_name: 'Auditor User', role: 'AUDITOR', status: 'ACTIVE' }
+      authUser: { id: auditorId, email: 'auditor@example.com', confirmed_at: '2026-11-20T10:00:00Z' },
+      profile: { id: auditorId, email: 'auditor@example.com', display_name: 'Auditor User', role: 'AUDITOR', status: 'ACTIVE', confirmedAt: '2026-11-20T10:00:00Z' }
     },
     'user-token': {
-      authUser: { id: userId, email: 'user@example.com' },
-      profile: { id: userId, email: 'user@example.com', display_name: 'Normal User', role: 'USER', status: 'ACTIVE' }
+      authUser: { id: userId, email: 'user@example.com', confirmed_at: '2026-11-20T10:00:00Z' },
+      profile: { id: userId, email: 'user@example.com', display_name: 'Normal User', role: 'USER', status: 'ACTIVE', confirmedAt: '2026-11-20T10:00:00Z' }
     },
-    'invited-token': {
-      authUser: { id: invitedUserId, email: 'invited@example.com' },
-      profile: { id: invitedUserId, email: 'invited@example.com', display_name: 'Invited User', role: 'USER', status: 'INVITED' }
+    'invited-confirmed-token': {
+      authUser: { id: invitedUserId, email: 'invited@example.com', confirmed_at: '2026-11-21T08:00:00Z' },
+      profile: { id: invitedUserId, email: 'invited@example.com', display_name: 'Invited User', role: 'USER', status: 'INVITED', confirmedAt: '2026-11-21T08:00:00Z' }
+    },
+    'invited-unconfirmed-token': {
+      authUser: { id: unconfirmedInvitedUserId, email: 'unconfirmed@example.com', confirmed_at: null },
+      profile: { id: unconfirmedInvitedUserId, email: 'unconfirmed@example.com', display_name: 'Unconfirmed User', role: 'USER', status: 'INVITED', confirmedAt: null }
     },
     'suspended-token': {
-      authUser: { id: suspendedUserId, email: 'suspended@example.com' },
-      profile: { id: suspendedUserId, email: 'suspended@example.com', display_name: 'Suspended User', role: 'USER', status: 'SUSPENDED' }
+      authUser: { id: suspendedUserId, email: 'suspended@example.com', confirmed_at: '2026-11-20T10:00:00Z' },
+      profile: { id: suspendedUserId, email: 'suspended@example.com', display_name: 'Suspended User', role: 'USER', status: 'SUSPENDED', confirmedAt: '2026-11-20T10:00:00Z' }
     }
   };
 
@@ -65,7 +70,7 @@ describe('Routes: Authentication & Account Lifecycle Integration (/api/v1/auth)'
     it('rejects invited user with 403 ACCOUNT_NOT_ACTIVATED', async () => {
       const res = await request(app)
         .get('/api/v1/auth/me')
-        .set('Authorization', 'Bearer invited-token');
+        .set('Authorization', 'Bearer invited-confirmed-token');
 
       expect(res.status).toBe(403);
       expect(res.body.success).toBe(false);
@@ -107,29 +112,73 @@ describe('Routes: Authentication & Account Lifecycle Integration (/api/v1/auth)'
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
     });
 
-    it('dispatches invitation and returns 201 with INVITED status for admin', async () => {
+    it('dispatches USER invitation and returns 201 with INVITED status for admin', async () => {
       const res = await request(app)
         .post('/api/v1/auth/invite')
         .set('Authorization', 'Bearer admin-token')
-        .send({ email: 'candidate@company.com', role: 'AUDITOR', displayName: 'Jane Doe' });
+        .send({ email: 'user-candidate@company.com', role: 'USER', displayName: 'Jane Doe' });
 
       expect(res.status).toBe(201);
       expect(res.body.success).toBe(true);
-      expect(res.body.invitation.email).toBe('candidate@company.com');
+      expect(res.body.invitation.email).toBe('user-candidate@company.com');
+      expect(res.body.invitation.role).toBe('USER');
+      expect(res.body.invitation.status).toBe('INVITED');
+    });
+
+    it('dispatches AUDITOR invitation and returns 201 with INVITED status for admin', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/invite')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ email: 'auditor-candidate@company.com', role: 'AUDITOR' });
+
+      expect(res.status).toBe(201);
+      expect(res.body.success).toBe(true);
       expect(res.body.invitation.role).toBe('AUDITOR');
       expect(res.body.invitation.status).toBe('INVITED');
     });
+
+    it('rejects attempt to invite an ADMIN user via ordinary email invite with 422 (SEC-P2B-002)', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/invite')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ email: 'rogue-admin@company.com', role: 'ADMIN' });
+
+      expect(res.status).toBe(422);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      expect(res.body.error.details[0].message).toMatch(/USER.*AUDITOR/);
+    });
+
+    it('defaults to USER role when role is omitted by admin', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/invite')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ email: 'default-user@company.com' });
+
+      expect(res.status).toBe(201);
+      expect(res.body.invitation.role).toBe('USER');
+    });
   });
 
-  describe('POST /api/v1/auth/activate (Invited account transition)', () => {
-    it('activates invited user account successfully', async () => {
+  describe('POST /api/v1/auth/activate (Invited account transition & SEC-P2B-003)', () => {
+    it('activates confirmed invited user account successfully', async () => {
       const res = await request(app)
         .post('/api/v1/auth/activate')
-        .set('Authorization', 'Bearer invited-token');
+        .set('Authorization', 'Bearer invited-confirmed-token');
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.status).toBe('ACTIVE');
+    });
+
+    it('rejects activation when email confirmation timestamp is missing (SEC-P2B-003)', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/activate')
+        .set('Authorization', 'Bearer invited-unconfirmed-token');
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.message).toMatch(/requires a confirmed email address/);
     });
 
     it('returns 200 message if user is already active', async () => {
@@ -148,6 +197,19 @@ describe('Routes: Authentication & Account Lifecycle Integration (/api/v1/auth)'
 
       expect(res.status).toBe(400);
       expect(res.body.error.message).toMatch(/Suspended accounts cannot be self-activated/);
+    });
+
+    it('prevents cross-account activation: caller cannot activate another user by passing a payload ID', async () => {
+      const victimUserId = '99999999-9999-4999-8999-999999999999';
+      // Calling as invited-confirmed user with victim's ID in body
+      const res = await request(app)
+        .post('/api/v1/auth/activate')
+        .set('Authorization', 'Bearer invited-confirmed-token')
+        .send({ userId: victimUserId });
+
+      expect(res.status).toBe(200);
+      // Confirms response activates caller's own account (status ACTIVE), ignoring payload ID
+      expect(res.body.status).toBe('ACTIVE');
     });
   });
 

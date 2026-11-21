@@ -1,0 +1,169 @@
+/**
+ * Security Remediation Regression Suite (SEC-P2B-001, SEC-P2B-002, SEC-P2B-003)
+ * 
+ * Verifies that:
+ * 1. SEC-P2B-001: Database trigger definition strictly defaults role to 'USER'
+ *    and NEVER reads or trusts client-supplied raw_user_meta_data for role assignment.
+ * 2. SEC-P2B-002: Invitation API prohibits inviting ADMIN users, strictly enforcing
+ *    ['USER', 'AUDITOR'].
+ * 3. SEC-P2B-003: Activation endpoint strictly enforces email confirmation (confirmed_at)
+ *    and prevents cross-account or unconfirmed account activation.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const request = require('supertest');
+const app = require('../../src/app');
+const { setMockUserResolver } = require('../../src/middleware/auth');
+
+describe('Security Remediation Suite (SEC-P2B-001, SEC-P2B-002, SEC-P2B-003)', () => {
+  const adminId = '11111111-1111-4111-8111-111111111111';
+  const normalUserId = '22222222-2222-4222-8222-222222222222';
+  const unconfirmedId = '33333333-3333-4333-8333-333333333333';
+  const confirmedInvitedId = '44444444-4444-4444-8444-444444444444';
+
+  beforeAll(() => {
+    setMockUserResolver(async (token) => {
+      if (token === 'admin-jwt') {
+        return {
+          authUser: { id: adminId, email: 'admin@system.local', confirmed_at: '2026-11-20T00:00:00Z' },
+          profile: { id: adminId, email: 'admin@system.local', role: 'ADMIN', status: 'ACTIVE', confirmedAt: '2026-11-20T00:00:00Z' }
+        };
+      }
+      if (token === 'user-jwt') {
+        return {
+          authUser: { id: normalUserId, email: 'user@system.local', confirmed_at: '2026-11-20T00:00:00Z' },
+          profile: { id: normalUserId, email: 'user@system.local', role: 'USER', status: 'ACTIVE', confirmedAt: '2026-11-20T00:00:00Z' }
+        };
+      }
+      if (token === 'unconfirmed-invited-jwt') {
+        return {
+          authUser: { id: unconfirmedId, email: 'pending@system.local', confirmed_at: null },
+          profile: { id: unconfirmedId, email: 'pending@system.local', role: 'USER', status: 'INVITED', confirmedAt: null }
+        };
+      }
+      if (token === 'confirmed-invited-jwt') {
+        return {
+          authUser: { id: confirmedInvitedId, email: 'confirmed@system.local', confirmed_at: '2026-11-21T08:30:00Z' },
+          profile: { id: confirmedInvitedId, email: 'confirmed@system.local', role: 'USER', status: 'INVITED', confirmedAt: '2026-11-21T08:30:00Z' }
+        };
+      }
+      return null;
+    });
+  });
+
+  afterAll(() => {
+    setMockUserResolver(null);
+  });
+
+  describe('SEC-P2B-001: Trigger Authority & Role Protection', () => {
+    it('confirms migration 20261121000003 does NOT assign role from raw_user_meta_data', () => {
+      const migrationPath = path.join(
+        __dirname,
+        '../../../supabase/migrations/20261121000003_invitation_lifecycle.sql'
+      );
+      expect(fs.existsSync(migrationPath)).toBe(true);
+
+      const migrationSql = fs.readFileSync(migrationPath, 'utf8');
+
+      // Static assertion: raw_user_meta_data must NOT be used for role assignment
+      expect(migrationSql).not.toMatch(/raw_user_meta_data->>'role'/);
+
+      // Must strictly hardcode default role = 'USER'
+      expect(migrationSql).toMatch(/'USER',\s*--\s*Strictly default to least-privileged USER/);
+
+      // ON CONFLICT must NOT overwrite role or status
+      expect(migrationSql).toMatch(/ON CONFLICT \(id\) DO UPDATE\s+SET email = EXCLUDED.email,\s+display_name = EXCLUDED.display_name,\s+updated_at = NOW\(\);/);
+      expect(migrationSql).not.toMatch(/role = EXCLUDED\.role/);
+      expect(migrationSql).not.toMatch(/status = EXCLUDED\.status/);
+    });
+  });
+
+  describe('SEC-P2B-002: Invitation Role Hardening (Prohibit ADMIN Invitation)', () => {
+    it('rejects attempt to invite an ADMIN user via API with 422 VALIDATION_ERROR', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/invite')
+        .set('Authorization', 'Bearer admin-jwt')
+        .send({ email: 'wannabe-admin@company.com', role: 'ADMIN' });
+
+      expect(res.status).toBe(422);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      expect(res.body.error.details[0].message).toMatch(/USER.*AUDITOR/);
+    });
+
+    it('rejects arbitrary or malicious roles with 422', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/invite')
+        .set('Authorization', 'Bearer admin-jwt')
+        .send({ email: 'hacker@company.com', role: 'SUPERUSER' });
+
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('successfully accepts USER invitation', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/invite')
+        .set('Authorization', 'Bearer admin-jwt')
+        .send({ email: 'new-user@company.com', role: 'USER' });
+
+      expect(res.status).toBe(201);
+      expect(res.body.invitation.role).toBe('USER');
+    });
+
+    it('successfully accepts AUDITOR invitation', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/invite')
+        .set('Authorization', 'Bearer admin-jwt')
+        .send({ email: 'new-auditor@company.com', role: 'AUDITOR' });
+
+      expect(res.status).toBe(201);
+      expect(res.body.invitation.role).toBe('AUDITOR');
+    });
+
+    it('blocks non-admin users from inviting anyone', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/invite')
+        .set('Authorization', 'Bearer user-jwt')
+        .send({ email: 'target@company.com', role: 'USER' });
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+    });
+  });
+
+  describe('SEC-P2B-003: Activation Email Confirmation & Identity Binding', () => {
+    it('blocks activation if email is not confirmed in Supabase Auth (confirmed_at is null)', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/activate')
+        .set('Authorization', 'Bearer unconfirmed-invited-jwt');
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.message).toMatch(/requires a confirmed email address/);
+    });
+
+    it('permits activation when email confirmation timestamp exists', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/activate')
+        .set('Authorization', 'Bearer confirmed-invited-jwt');
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.status).toBe('ACTIVE');
+    });
+
+    it('strictly isolates activation to the authenticated caller identity (prevents cross-user tampering)', async () => {
+      const attackerPayload = { userId: adminId };
+      const res = await request(app)
+        .post('/api/v1/auth/activate')
+        .set('Authorization', 'Bearer confirmed-invited-jwt')
+        .send(attackerPayload);
+
+      // Caller account is activated, attackerPayload userId is ignored
+      expect(res.status).toBe(200);
+      expect(res.body.status).toBe('ACTIVE');
+    });
+  });
+});

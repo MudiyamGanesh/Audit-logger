@@ -50,7 +50,8 @@ describe('Middleware: Authentication & Authorization (Unit)', () => {
         email: 'alice@example.com',
         display_name: 'Alice',
         role: 'USER',
-        status: 'ACTIVE'
+        status: 'ACTIVE',
+        confirmedAt: null
       };
 
       setMockUserResolver(async (token) => {

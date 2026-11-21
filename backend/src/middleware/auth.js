@@ -47,7 +47,10 @@ async function requireAuth(req, res, next) {
         throw new UnauthorizedError('Invalid or expired authentication token');
       }
       authUser = mockResult.authUser;
-      req.user = mockResult.profile;
+      req.user = {
+        ...mockResult.profile,
+        confirmedAt: mockResult.authUser?.confirmed_at || mockResult.profile?.confirmedAt || null
+      };
       req.token = token;
       try {
         req.supabase = createUserClient(token);
@@ -88,6 +91,7 @@ async function requireAuth(req, res, next) {
       displayName: profile.display_name,
       role: profile.role,
       status: profile.status,
+      confirmedAt: authUser.confirmed_at || authUser.email_confirmed_at || null,
       authMetadata: authUser.app_metadata || {}
     };
 

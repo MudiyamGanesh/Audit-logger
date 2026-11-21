@@ -3,8 +3,8 @@
  * 
  * Endpoints:
  * - GET  /api/v1/auth/me          - Retrieve authenticated user profile & active role context
- * - POST /api/v1/auth/invite      - [Admin only] Dispatch user invitation (INVITED lifecycle)
- * - POST /api/v1/auth/activate    - Activate invited account upon initial setup
+ * - POST /api/v1/auth/invite      - [Admin only] Dispatch user invitation (INVITED lifecycle, USER/AUDITOR only)
+ * - POST /api/v1/auth/activate    - Activate invited account upon initial setup (requires confirmed_at)
  * - POST /api/v1/auth/suspend     - [Admin only] Suspend a user account
  * - POST /api/v1/auth/reactivate  - [Admin only] Reactivate a suspended user account
  */
@@ -24,10 +24,14 @@ const { logger } = require('../utils/logger');
 router.use(authLimiter);
 
 // Schemas for request validation
+// SEC-P2B-002: Restrict invitation roles strictly to USER and AUDITOR.
+// Direct ADMIN provisioning is prohibited through ordinary email invitation endpoints.
 const inviteSchema = {
   body: z.object({
     email: z.string().email('Valid email is required'),
-    role: z.enum(['USER', 'AUDITOR', 'ADMIN']).default('USER'),
+    role: z.enum(['USER', 'AUDITOR'], {
+      errorMap: () => ({ message: "Role must be 'USER' or 'AUDITOR'. Administrators cannot be invited via this endpoint." })
+    }).default('USER'),
     displayName: z.string().min(1, 'Display name cannot be empty').max(100).optional()
   })
 };
@@ -96,7 +100,7 @@ router.post('/invite', requireAuth, requireActiveUser, requireAdmin, validate(in
 
     const invitedUserId = inviteData.user.id;
 
-    // 3. Upsert profile with status = 'INVITED' and the authorized role
+    // 3. Upsert profile with status = 'INVITED' and the administrator-approved role
     const { error: profileError } = await serviceClient
       .from('profiles')
       .upsert({
@@ -132,7 +136,7 @@ router.post('/invite', requireAuth, requireActiveUser, requireAdmin, validate(in
 // POST /api/v1/auth/activate - Activate invited account
 router.post('/activate', requireAuth, async (req, res, next) => {
   try {
-    const { status, id } = req.user;
+    const { status, id, confirmedAt } = req.user;
 
     if (status === 'ACTIVE') {
       return res.status(200).json({
@@ -146,24 +150,36 @@ router.post('/activate', requireAuth, async (req, res, next) => {
       throw new BadRequestError('Suspended accounts cannot be self-activated. Contact an administrator.');
     }
 
+    if (status === 'DEACTIVATED') {
+      throw new BadRequestError('Deactivated accounts cannot be activated.');
+    }
+
     if (status !== 'INVITED') {
       throw new BadRequestError('Cannot activate account with current status');
     }
+
+    // SEC-P2B-003: Require confirmed_at timestamp from Supabase Auth before transitioning to ACTIVE
+    if (!confirmedAt) {
+      throw new BadRequestError('Account activation requires a confirmed email address. Please click the invitation link received in your email before activating.');
+    }
+
+    // Prevent cross-account activation: target user ID is strictly the authenticated caller's id
+    const targetUserId = id;
 
     if (process.env.NODE_ENV !== 'test') {
       const serviceClient = getServiceRoleClient();
       const { error: updateError } = await serviceClient
         .from('profiles')
         .update({ status: 'ACTIVE', updated_at: new Date().toISOString() })
-        .eq('id', id);
+        .eq('id', targetUserId);
 
       if (updateError) {
-        logger.error('Failed to activate profile', { id, error: updateError.message });
+        logger.error('Failed to activate profile', { id: targetUserId, error: updateError.message });
         throw new BadRequestError('Failed to activate account');
       }
     }
 
-    logger.info('User account successfully activated', { userId: id });
+    logger.info('User account successfully activated', { userId: targetUserId });
 
     res.status(200).json({
       success: true,
