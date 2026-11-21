@@ -5,7 +5,9 @@ node_modules/
 # Environment variables & secrets
 .env
 .env.local
+.env.staging
 .env.*.local
+.env.*
 
 # Build output
 dist/
