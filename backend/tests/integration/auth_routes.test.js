@@ -1,0 +1,189 @@
+const request = require('supertest');
+const app = require('../../src/app');
+const { setMockUserResolver } = require('../../src/middleware/auth');
+
+describe('Routes: Authentication & Account Lifecycle Integration (/api/v1/auth)', () => {
+  // RFC 4122 Version 4 UUIDs (with variant bits 8, 9, a, or b)
+  const adminId = '11111111-1111-4111-8111-111111111111';
+  const auditorId = '22222222-2222-4222-8222-222222222222';
+  const userId = '33333333-3333-4333-8333-333333333333';
+  const invitedUserId = '44444444-4444-4444-8444-444444444444';
+  const suspendedUserId = '55555555-5555-4555-8555-555555555555';
+
+  const mockUsers = {
+    'admin-token': {
+      authUser: { id: adminId, email: 'admin@example.com' },
+      profile: { id: adminId, email: 'admin@example.com', display_name: 'Admin User', role: 'ADMIN', status: 'ACTIVE' }
+    },
+    'auditor-token': {
+      authUser: { id: auditorId, email: 'auditor@example.com' },
+      profile: { id: auditorId, email: 'auditor@example.com', display_name: 'Auditor User', role: 'AUDITOR', status: 'ACTIVE' }
+    },
+    'user-token': {
+      authUser: { id: userId, email: 'user@example.com' },
+      profile: { id: userId, email: 'user@example.com', display_name: 'Normal User', role: 'USER', status: 'ACTIVE' }
+    },
+    'invited-token': {
+      authUser: { id: invitedUserId, email: 'invited@example.com' },
+      profile: { id: invitedUserId, email: 'invited@example.com', display_name: 'Invited User', role: 'USER', status: 'INVITED' }
+    },
+    'suspended-token': {
+      authUser: { id: suspendedUserId, email: 'suspended@example.com' },
+      profile: { id: suspendedUserId, email: 'suspended@example.com', display_name: 'Suspended User', role: 'USER', status: 'SUSPENDED' }
+    }
+  };
+
+  beforeEach(() => {
+    setMockUserResolver(async (token) => mockUsers[token] || null);
+  });
+
+  afterAll(() => {
+    setMockUserResolver(null);
+  });
+
+  describe('GET /api/v1/auth/me', () => {
+    it('rejects unauthenticated requests with 401', async () => {
+      const res = await request(app).get('/api/v1/auth/me');
+
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+    });
+
+    it('returns verified user profile for active user', async () => {
+      const res = await request(app)
+        .get('/api/v1/auth/me')
+        .set('Authorization', 'Bearer user-token');
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.user.email).toBe('user@example.com');
+      expect(res.body.user.role).toBe('USER');
+      expect(res.body.user.status).toBe('ACTIVE');
+    });
+
+    it('rejects invited user with 403 ACCOUNT_NOT_ACTIVATED', async () => {
+      const res = await request(app)
+        .get('/api/v1/auth/me')
+        .set('Authorization', 'Bearer invited-token');
+
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+      expect(res.body.error.message).toMatch(/Account invitation pending activation/);
+    });
+
+    it('rejects suspended user with 403 ACCOUNT_SUSPENDED', async () => {
+      const res = await request(app)
+        .get('/api/v1/auth/me')
+        .set('Authorization', 'Bearer suspended-token');
+
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+      expect(res.body.error.message).toMatch(/Account is suspended/);
+    });
+  });
+
+  describe('POST /api/v1/auth/invite (Admin-only onboarding)', () => {
+    it('blocks non-admin users with 403 FORBIDDEN', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/invite')
+        .set('Authorization', 'Bearer user-token')
+        .send({ email: 'newbie@example.com', role: 'USER' });
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+      expect(res.body.error.message).toMatch(/requires one of roles \[ADMIN\]/);
+    });
+
+    it('validates email format with 422 VALIDATION_ERROR', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/invite')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ email: 'not-an-email', role: 'USER' });
+
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('dispatches invitation and returns 201 with INVITED status for admin', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/invite')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ email: 'candidate@company.com', role: 'AUDITOR', displayName: 'Jane Doe' });
+
+      expect(res.status).toBe(201);
+      expect(res.body.success).toBe(true);
+      expect(res.body.invitation.email).toBe('candidate@company.com');
+      expect(res.body.invitation.role).toBe('AUDITOR');
+      expect(res.body.invitation.status).toBe('INVITED');
+    });
+  });
+
+  describe('POST /api/v1/auth/activate (Invited account transition)', () => {
+    it('activates invited user account successfully', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/activate')
+        .set('Authorization', 'Bearer invited-token');
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.status).toBe('ACTIVE');
+    });
+
+    it('returns 200 message if user is already active', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/activate')
+        .set('Authorization', 'Bearer user-token');
+
+      expect(res.status).toBe(200);
+      expect(res.body.message).toMatch(/already active/);
+    });
+
+    it('prevents suspended account from self-activating', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/activate')
+        .set('Authorization', 'Bearer suspended-token');
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toMatch(/Suspended accounts cannot be self-activated/);
+    });
+  });
+
+  describe('POST /api/v1/auth/suspend & reactivate (Admin lifecycle controls)', () => {
+    it('prevents administrator from suspending their own account', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/suspend')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ userId: adminId });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toMatch(/cannot suspend their own account/);
+    });
+
+    it('allows admin to suspend a target user', async () => {
+      const targetUserId = '66666666-6666-4666-8666-666666666666';
+      const res = await request(app)
+        .post('/api/v1/auth/suspend')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ userId: targetUserId, reason: 'Security investigation' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.user.status).toBe('SUSPENDED');
+    });
+
+    it('allows admin to reactivate a suspended user', async () => {
+      const targetUserId = '66666666-6666-4666-8666-666666666666';
+      const res = await request(app)
+        .post('/api/v1/auth/reactivate')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ userId: targetUserId });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.user.status).toBe('ACTIVE');
+    });
+  });
+});

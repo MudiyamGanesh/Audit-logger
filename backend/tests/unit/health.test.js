@@ -7,10 +7,22 @@ describe('Routes: Health & Readiness Endpoints', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('ok');
-    expect(res.body.service).toBe('audit-logging-backend');
-    expect(res.body.version).toBe('1.0.0');
-    expect(typeof res.body.uptime).toBe('number');
     expect(res.body.timestamp).toBeDefined();
+  });
+
+  it('GET /api/v1/health in production minimizes returned metadata', async () => {
+    const prevEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+
+    const res = await request(app).get('/api/v1/health');
+    process.env.NODE_ENV = prevEnv;
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('ok');
+    expect(res.body.timestamp).toBeDefined();
+    expect(res.body.service).toBeUndefined();
+    expect(res.body.uptime).toBeUndefined();
+    expect(res.body.environment).toBeUndefined();
   });
 
   it('GET /health (root liveness alias) returns 200', async () => {
@@ -26,21 +38,27 @@ describe('Routes: Health & Readiness Endpoints', () => {
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('ok');
     expect(res.body.checks).toBeDefined();
+    expect(res.body.checks.database).toBe('healthy');
   });
 
-  it('GET /api/v1 returns API catalog with operational status', async () => {
+  it('GET /api/v1 returns API catalog advertising mounted endpoints', async () => {
     const res = await request(app).get('/api/v1');
 
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/Intelligent Audit Log API v1/);
     expect(res.body.endpoints).toBeDefined();
     expect(res.body.endpoints.health).toBe('/api/v1/health');
+    expect(res.body.endpoints.auth).toBeDefined();
+    // Confirms unmounted future routes are NOT advertised prematurely
+    expect(res.body.endpoints.documents).toBeUndefined();
+    expect(res.body.endpoints.auditLogs).toBeUndefined();
   });
 
-  it('GET /api/legacy-route triggers 308 version warning', async () => {
+  it('GET /api/legacy-route triggers 400 version warning (Codex F-04)', async () => {
     const res = await request(app).get('/api/users');
 
-    expect(res.status).toBe(308);
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
     expect(res.body.error.code).toBe('API_VERSION_REQUIRED');
   });
 

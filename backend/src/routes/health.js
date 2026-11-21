@@ -1,19 +1,30 @@
 /**
  * Health & Readiness Endpoints
  * 
- * /health or /api/v1/health: Liveness probe (process uptime, memory, version)
- * /api/v1/health/ready: Readiness probe (verifies database connectivity)
+ * Codex F-03 / CommandCode SEC-P2A-003 & SEC-P2A-004:
+ * - /health or /api/v1/health: Liveness probe. In production, minimizes returned metadata.
+ * - /api/v1/health/ready: Readiness probe. Tests database reachability using the UNPRIVILEGED
+ *   anon client (getAnonClient) instead of the privileged service-role client.
  */
 
 const express = require('express');
 const router = express.Router();
 const { env } = require('../config/env');
-const { getServiceRoleClient } = require('../config/supabase');
+const { getAnonClient } = require('../config/supabase');
 const { logger } = require('../utils/logger');
 
 // GET /api/v1/health - Liveness check
 router.get('/', (req, res) => {
-  res.status(200).json({
+  const isProduction = process.env.NODE_ENV === 'production' || env.NODE_ENV === 'production';
+
+  if (isProduction) {
+    return res.status(200).json({
+      status: 'ok',
+      timestamp: new Date().toISOString()
+    });
+  }
+
+  return res.status(200).json({
     status: 'ok',
     uptime: Math.floor(process.uptime()),
     timestamp: new Date().toISOString(),
@@ -23,14 +34,13 @@ router.get('/', (req, res) => {
   });
 });
 
-// GET /api/v1/health/ready - Readiness check
+// GET /api/v1/health/ready - Readiness check using unprivileged client
 router.get('/ready', async (req, res) => {
   const checks = {
     database: 'unknown'
   };
 
   try {
-    // In test environment without mock database, return healthy
     if (process.env.NODE_ENV === 'test') {
       checks.database = 'healthy';
       return res.status(200).json({
@@ -40,17 +50,19 @@ router.get('/ready', async (req, res) => {
       });
     }
 
-    // Only attempt live Supabase query if credentials are configured
-    if (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) {
-      const supabase = getServiceRoleClient();
-      // Lightweight query: check profiles table count/head
-      const { error } = await supabase
+    // Verify database connectivity using the unprivileged anon client
+    if (env.SUPABASE_URL && env.SUPABASE_ANON_KEY) {
+      const anonClient = getAnonClient();
+      // Lightweight unprivileged query against profiles (or PostgREST root ping)
+      const { error } = await anonClient
         .from('profiles')
         .select('id', { count: 'exact', head: true });
 
-      if (error) {
+      // Note: With RLS enabled on profiles, unauthenticated anon head select returns 200/count=0 with no error,
+      // which confirms the database and PostgREST are reachable and responding.
+      if (error && error.code !== 'PGRST116') {
         checks.database = 'unhealthy';
-        logger.error('Database readiness check failed', { error: error.message });
+        logger.error('Public readiness probe failed', { error: error.message });
         return res.status(503).json({
           status: 'unhealthy',
           checks,

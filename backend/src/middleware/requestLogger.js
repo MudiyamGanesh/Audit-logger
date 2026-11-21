@@ -1,27 +1,39 @@
 /**
  * Request Correlation & Structured Access Logging Middleware
  * 
- * Generates or extracts X-Request-Id, attaches it to the request/response context,
- * and logs request start/completion with status, latency, IP, and User-Agent.
+ * Codex F-05 / CommandCode SEC-P2A-006:
+ * - Validates client-supplied X-Request-Id against a strict UUID/alphanumeric regex.
+ *   Discards malformed or overly long client IDs and generates a fresh server UUID.
+ * - Extracts client IP using Express req.ip (relying on configured trust proxy).
  */
 
 const crypto = require('crypto');
 const { logger } = require('../utils/logger');
 
+// Strict format: standard UUID or 16-64 char alphanumeric with dashes/underscores
+const REQUEST_ID_REGEX = /^[a-zA-Z0-9\-_]{16,64}$/;
+
 function requestLogger() {
   return (req, res, next) => {
-    // 1. Establish Request Correlation ID
+    // 1. Establish & Validate Request Correlation ID
     const incomingRequestId = req.headers['x-request-id'];
-    const requestId = (typeof incomingRequestId === 'string' && incomingRequestId.trim().length > 0)
-      ? incomingRequestId.trim()
-      : crypto.randomUUID();
+    let requestId;
+
+    if (
+      typeof incomingRequestId === 'string' &&
+      REQUEST_ID_REGEX.test(incomingRequestId.trim())
+    ) {
+      requestId = incomingRequestId.trim();
+    } else {
+      requestId = crypto.randomUUID();
+    }
 
     req.id = requestId;
     res.setHeader('X-Request-Id', requestId);
 
-    // 2. Extract reliable client metadata
+    // 2. Extract reliable client metadata via trusted Express req.ip
     const startTime = process.hrtime();
-    const clientIp = req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket?.remoteAddress || '127.0.0.1';
+    const clientIp = req.ip || req.socket?.remoteAddress || '127.0.0.1';
     const userAgent = req.headers['user-agent'] || 'unknown';
 
     // 3. Hook into response finish event to record completion
