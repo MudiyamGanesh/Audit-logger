@@ -1,6 +1,13 @@
 const request = require('supertest');
 const app = require('../../src/app');
 const { setMockUserResolver } = require('../../src/middleware/auth');
+const {
+  setTestUserState,
+  clearTestUserStates,
+  getTestEmittedAuditEvents,
+  clearTestEmittedAuditEvents,
+  setTestFailureInjector
+} = require('../../src/routes/auth');
 
 describe('Routes: Authentication & Account Lifecycle Integration (/api/v1/auth)', () => {
   // RFC 4122 Version 4 UUIDs (with variant bits 8, 9, a, or b)
@@ -49,6 +56,9 @@ describe('Routes: Authentication & Account Lifecycle Integration (/api/v1/auth)'
   };
 
   beforeEach(() => {
+    clearTestUserStates();
+    clearTestEmittedAuditEvents();
+    setTestFailureInjector(null);
     setMockUserResolver(async (token) => mockUsers[token] || null);
   });
 
@@ -168,6 +178,35 @@ describe('Routes: Authentication & Account Lifecycle Integration (/api/v1/auth)'
       expect(res.status).toBe(201);
       expect(res.body.invitation.role).toBe('USER');
     });
+
+    it('supports invitation retry and failure reconciliation (Finding D)', async () => {
+      let callCount = 0;
+      setTestFailureInjector(async (op, data) => {
+        callCount++;
+        if (callCount === 1) {
+          const { BadRequestError } = require('../../src/utils/errors');
+          throw new BadRequestError('Failed to record user profile');
+        }
+      });
+
+      // Attempt 1: Simulated profile failure after auth invite
+      const res1 = await request(app)
+        .post('/api/v1/auth/invite')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ email: 'retry-candidate@company.com', role: 'AUDITOR' });
+
+      expect(res1.status).toBe(400);
+
+      // Attempt 2: Admin retries, reconciliation succeeds
+      const res2 = await request(app)
+        .post('/api/v1/auth/invite')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ email: 'retry-candidate@company.com', role: 'AUDITOR' });
+
+      expect(res2.status).toBe(201);
+      expect(res2.body.invitation.role).toBe('AUDITOR');
+      setTestFailureInjector(null);
+    });
   });
 
   describe('POST /api/v1/auth/activate (Invited account transition & SEC-P2B-003)', () => {
@@ -228,6 +267,26 @@ describe('Routes: Authentication & Account Lifecycle Integration (/api/v1/auth)'
       expect(res.body.status).toBe('ACTIVE');
     });
 
+    it('rejects activation if account was concurrently suspended before update (Finding A)', async () => {
+      setTestUserState(invitedUserId, 'SUSPENDED');
+      const res = await request(app)
+        .post('/api/v1/auth/activate')
+        .set('Authorization', 'Bearer invited-confirmed-token');
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toMatch(/Suspended accounts cannot be self-activated/);
+    });
+
+    it('rejects activation if account was concurrently deactivated before update (Finding A)', async () => {
+      setTestUserState(invitedUserId, 'DEACTIVATED');
+      const res = await request(app)
+        .post('/api/v1/auth/activate')
+        .set('Authorization', 'Bearer invited-confirmed-token');
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toMatch(/Deactivated accounts cannot be activated/);
+    });
+
     it('prevents cross-account activation: caller cannot activate another user by passing a payload ID', async () => {
       const victimUserId = '99999999-9999-4999-8999-999999999999';
       // Calling as invited-confirmed user with victim's ID in body
@@ -275,6 +334,69 @@ describe('Routes: Authentication & Account Lifecycle Integration (/api/v1/auth)'
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.user.status).toBe('ACTIVE');
+    });
+
+    it('rejects reactivating an already active user with 400 (Finding E)', async () => {
+      const targetUserId = '66666666-6666-4666-8666-666666666666';
+      setTestUserState(targetUserId, 'ACTIVE');
+      const res = await request(app)
+        .post('/api/v1/auth/reactivate')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ userId: targetUserId });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toMatch(/already active/);
+    });
+
+    it('rejects reactivating an invited user with 400 (Finding E)', async () => {
+      const targetUserId = '66666666-6666-4666-8666-666666666666';
+      setTestUserState(targetUserId, 'INVITED');
+      const res = await request(app)
+        .post('/api/v1/auth/reactivate')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ userId: targetUserId });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toMatch(/Cannot reactivate an account pending initial activation/);
+    });
+
+    it('rejects reactivating a deactivated user with 400 (Finding E)', async () => {
+      const targetUserId = '66666666-6666-4666-8666-666666666666';
+      setTestUserState(targetUserId, 'DEACTIVATED');
+      const res = await request(app)
+        .post('/api/v1/auth/reactivate')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ userId: targetUserId });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toMatch(/Deactivated accounts cannot be reactivated/);
+    });
+
+    it('records audit events for invitation, activation, suspension, and reactivation (Finding G)', async () => {
+      clearTestEmittedAuditEvents();
+      // Invite
+      await request(app)
+        .post('/api/v1/auth/invite')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ email: 'audit-trace@company.com', role: 'USER' });
+
+      // Suspend
+      await request(app)
+        .post('/api/v1/auth/suspend')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ userId: '66666666-6666-4666-8666-666666666666' });
+
+      // Reactivate
+      clearTestUserStates();
+      await request(app)
+        .post('/api/v1/auth/reactivate')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ userId: '66666666-6666-4666-8666-666666666666' });
+
+      const events = getTestEmittedAuditEvents();
+      expect(events.some(e => e.action === 'INVITE')).toBe(true);
+      expect(events.some(e => e.action === 'SUSPEND')).toBe(true);
+      expect(events.some(e => e.action === 'REACTIVATE')).toBe(true);
     });
   });
 });

@@ -49,7 +49,8 @@ async function requireAuth(req, res, next) {
       authUser = mockResult.authUser;
       req.user = {
         ...mockResult.profile,
-        confirmedAt: mockResult.authUser?.confirmed_at || mockResult.profile?.confirmedAt || null
+        confirmedAt: mockResult.authUser?.confirmed_at || mockResult.profile?.confirmedAt || null,
+        invitedAt: mockResult.authUser?.invited_at || mockResult.profile?.invitedAt || null
       };
       req.token = token;
       try {
@@ -71,20 +72,22 @@ async function requireAuth(req, res, next) {
 
     authUser = authData.user;
 
-    // 2. Resolve trusted profile data from database via service-role
-    const serviceClient = getServiceRoleClient();
-    const { data: profile, error: profileError } = await serviceClient
+    // 2. Create user-scoped Supabase client that carries caller JWT context
+    const userClient = createUserClient(token);
+
+    // 3. Resolve user's own profile using user-scoped client (adhering strictly to RLS)
+    const { data: profile, error: profileError } = await userClient
       .from('profiles')
       .select('id, email, display_name, role, status')
       .eq('id', authUser.id)
       .single();
 
     if (profileError || !profile) {
-      logger.warn(`Authenticated user ${authUser.id} has no corresponding profile`);
+      logger.warn(`Authenticated user ${authUser.id} has no accessible profile: ${profileError?.message || 'not found'}`);
       throw new UnauthorizedError('User profile not found or uninitialized');
     }
 
-    // 3. Attach trusted context
+    // 4. Attach trusted context
     req.user = {
       id: profile.id,
       email: profile.email,
@@ -92,13 +95,12 @@ async function requireAuth(req, res, next) {
       role: profile.role,
       status: profile.status,
       confirmedAt: authUser.confirmed_at || authUser.email_confirmed_at || null,
+      invitedAt: authUser.invited_at || null,
       authMetadata: authUser.app_metadata || {}
     };
 
     req.token = token;
-
-    // 4. Create user-scoped Supabase client that carries caller JWT context
-    req.supabase = createUserClient(token);
+    req.supabase = userClient;
 
     next();
   } catch (error) {

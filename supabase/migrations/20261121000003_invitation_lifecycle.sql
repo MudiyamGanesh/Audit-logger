@@ -14,13 +14,16 @@
 -- by the backend POST /api/v1/auth/invite endpoint using service-role upsert.
 -- =============================================================================
 
--- 1. Expand profiles status check constraint to include 'INVITED'
+-- 1. Expand profiles status check constraint to include 'INVITED' and set default to 'INVITED'
 ALTER TABLE public.profiles
   DROP CONSTRAINT IF EXISTS chk_profiles_status;
 
 ALTER TABLE public.profiles
   ADD CONSTRAINT chk_profiles_status
   CHECK (status IN ('INVITED', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED'));
+
+ALTER TABLE public.profiles
+  ALTER COLUMN status SET DEFAULT 'INVITED';
 
 -- 2. Update auth integration trigger
 -- NEVER trust client-supplied metadata for role assignment!
@@ -61,6 +64,39 @@ $$;
 
 -- Ensure execution privileges remain strictly revoked from unauthenticated callers
 REVOKE ALL ON FUNCTION public.handle_new_auth_user() FROM PUBLIC, anon, authenticated;
+
+-- 3. Attach role & status self-escalation prevention trigger
+-- Provides defense-in-depth database enforcement ensuring authenticated non-admin users
+-- cannot modify role or status columns even if RLS were bypassed.
+CREATE OR REPLACE FUNCTION public.prevent_profile_role_self_escalation()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF (NEW.role IS DISTINCT FROM OLD.role OR NEW.status IS DISTINCT FROM OLD.status) THEN
+    -- Allow trusted backend service_role and database superusers
+    IF current_user IN ('postgres', 'supabase_admin') OR auth.role() = 'service_role' THEN
+      RETURN NEW;
+    END IF;
+
+    -- For authenticated users, require ADMIN role
+    IF NOT public.is_admin() THEN
+      RAISE EXCEPTION 'Unauthorized: Only system administrators may alter user roles or account status.';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_prevent_profile_role_self_escalation ON public.profiles;
+CREATE TRIGGER trg_prevent_profile_role_self_escalation
+  BEFORE UPDATE ON public.profiles
+  FOR EACH ROW
+  EXECUTE FUNCTION public.prevent_profile_role_self_escalation();
+
+REVOKE ALL ON FUNCTION public.prevent_profile_role_self_escalation() FROM PUBLIC, anon, authenticated;
 
 -- Comment for schema documentation
 COMMENT ON CONSTRAINT chk_profiles_status ON public.profiles IS 

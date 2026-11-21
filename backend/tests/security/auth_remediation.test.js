@@ -122,6 +122,40 @@ describe('Security Remediation Suite (SEC-P2B-001, SEC-P2B-002, SEC-P2B-003)', (
       expect(migrationSql).not.toMatch(/role\s*=\s*EXCLUDED\.role/);
       expect(migrationSql).not.toMatch(/status\s*=\s*EXCLUDED\.status/);
     });
+
+    it('confirms migration sets database column default for status to INVITED (Finding B)', () => {
+      const migrationPath = path.join(
+        __dirname,
+        '../../../supabase/migrations/20261121000003_invitation_lifecycle.sql'
+      );
+      const migrationSql = fs.readFileSync(migrationPath, 'utf8');
+
+      expect(migrationSql).toMatch(/ALTER TABLE public\.profiles\s+ALTER COLUMN status SET DEFAULT 'INVITED';/);
+    });
+
+    it('confirms migration attaches trg_prevent_profile_role_self_escalation on public.profiles (Finding H)', () => {
+      const migrationPath = path.join(
+        __dirname,
+        '../../../supabase/migrations/20261121000003_invitation_lifecycle.sql'
+      );
+      const migrationSql = fs.readFileSync(migrationPath, 'utf8');
+
+      expect(migrationSql).toMatch(/CREATE TRIGGER trg_prevent_profile_role_self_escalation\s+BEFORE UPDATE ON public\.profiles/);
+      expect(migrationSql).toMatch(/FUNCTION public\.prevent_profile_role_self_escalation\(\)/);
+    });
+
+    it('confirms requireAuth middleware uses user-scoped client for profile resolution (Finding F)', () => {
+      const authMiddlewareCode = fs.readFileSync(path.join(__dirname, '../../src/middleware/auth.js'), 'utf8');
+
+      expect(authMiddlewareCode).toMatch(/const userClient = createUserClient\(token\);/);
+      expect(authMiddlewareCode).toMatch(/userClient\s*\.from\('profiles'\)/);
+    });
+
+    it('confirms inviteUserByEmail in routes/auth.js does not transmit role in user_metadata (Finding J)', () => {
+      const authRoutesCode = fs.readFileSync(path.join(__dirname, '../../src/routes/auth.js'), 'utf8');
+
+      expect(authRoutesCode).not.toMatch(/inviteUserByEmail\s*\([^)]*?data:\s*\{[^}]*?role/s);
+    });
   });
 
   describe('SEC-P2B-002: Invitation Role Hardening (Prohibit ADMIN Invitation)', () => {
