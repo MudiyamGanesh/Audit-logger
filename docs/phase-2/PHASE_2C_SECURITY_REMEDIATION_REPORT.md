@@ -68,6 +68,7 @@
   - In `backend/src/app.js`, global `express.json({ limit: '1mb' })` rejected attachment upload payloads larger than 1MB with HTTP 413, conflicting with the 50MB attachment limit.
   - Partial upload failure could leave orphaned files in Supabase Storage if the database metadata insert failed.
   - In `DELETE /api/v1/documents/:id?permanent=true`, hard deletion of a document cascaded `document_attachments` metadata rows, but orphaned binary files in Supabase Storage.
+  - In `DELETE /api/v1/documents/:id/attachments/:attachmentId`, Storage deletion errors were previously swallowed with a warning, allowing metadata to be deleted and reporting success even if Storage service deletion failed.
 - **Resolution:**
   1. **Route-Scoped Body Parsing:**
      In `backend/src/app.js`, configured conditional body parser middleware:
@@ -87,16 +88,18 @@
      In `POST /:id/attachments`: If `document_attachments.insert()` fails, a compensating removal call deletes the uploaded object from Supabase Storage.
   3. **Permanent Deletion Storage Cleanup:**
      In `DELETE /:id?permanent=true`: Before executing hard deletion, all associated attachment `storage_path` values are queried and deleted from Supabase Storage, preventing orphaned objects.
+  4. **Robust Attachment Deletion Handling:**
+     In `DELETE /:id/attachments/:attachmentId`: Distinguishes missing Storage objects (404 / NoSuchKey / Not Found) from genuine Storage service failures. If a genuine Storage service failure occurs, the database metadata is preserved, audit logging for deletion is skipped, and the endpoint throws HTTP 500 without reporting false success.
 
 ---
 
 ## 3. Verification & Test Evidence
 
-### Test Suites: 21 passed, 21 total (200 tests passed, 0 failed)
+### Test Suites: 21 passed, 21 total (203 tests passed, 0 failed)
 
 | Test Suite File | Category | Tests Passed | Status |
 | :--- | :--- | :--- | :--- |
-| `tests/security/phase2c_remediation.test.js` | Focused Regression (Remediation) | 15 / 15 | **PASS** |
+| `tests/security/phase2c_remediation.test.js` | Focused Regression (Remediation) | 18 / 18 | **PASS** |
 | `tests/security/phase2c_security_matrix.test.js` | Security Matrix (IDOR, RLS, Audit) | 8 / 8 | **PASS** |
 | `tests/security/phase2a_adversarial.test.js` | Adversarial Boundary Matrix | 38 / 38 | **PASS** |
 | `tests/integration/auth_routes.test.js` | Integration (Auth Lifecycle) | 28 / 28 | **PASS** |
@@ -117,14 +120,14 @@
 | `tests/unit/env.test.js` | Unit (Environment Config Validation) | 5 / 5 | **PASS** |
 | `tests/unit/logger.test.js` | Unit (Credential Sanitization) | 3 / 3 | **PASS** |
 | `tests/unit/errors.test.js` | Unit (AppError Classes) | 8 / 8 | **PASS** |
-| **Total** | | **200 / 200** | **100% PASS** |
+| **Total** | | **203 / 203** | **100% PASS** |
 
 ---
 
 ## 4. Modified & Created Files Summary
 
-1. [`supabase/migrations/20261121000004_fix_document_ownership_and_storage_policies.sql`](file:///E:/wrkspc/Audit-logger/supabase/migrations/20261121000004_fix_document_ownership_and_storage_policies.sql) (Local migration artifact — unapplied to remote Supabase)
+1. [`supabase/migrations/20261121000004_fix_document_ownership_and_storage_policies.sql`](file:///E:/wrkspc/Audit-logger/supabase/migrations/20261121000004_fix_document_ownership_and_storage_policies.sql) (Local migration artifact — validated and ready to apply upon approval)
 2. [`backend/src/app.js`](file:///E:/wrkspc/Audit-logger/backend/src/app.js) (Scoped JSON body parser: 70MB for attachments, 1MB global)
-3. [`backend/src/routes/documents.js`](file:///E:/wrkspc/Audit-logger/backend/src/routes/documents.js) (Attachment audit logging via service role, upload compensation, permanent delete storage cleanup, author-only attachment deletion)
-4. [`backend/tests/security/phase2c_remediation.test.js`](file:///E:/wrkspc/Audit-logger/backend/tests/security/phase2c_remediation.test.js) (New regression test suite covering all 4 areas)
+3. [`backend/src/routes/documents.js`](file:///E:/wrkspc/Audit-logger/backend/src/routes/documents.js) (Attachment audit logging via service role, upload compensation, permanent delete storage cleanup, author-only attachment deletion, robust storage failure handling)
+4. [`backend/tests/security/phase2c_remediation.test.js`](file:///E:/wrkspc/Audit-logger/backend/tests/security/phase2c_remediation.test.js) (New regression test suite covering all 4 areas, 18 tests)
 5. [`docs/phase-2/PHASE_2C_SECURITY_REMEDIATION_REPORT.md`](file:///E:/wrkspc/Audit-logger/docs/phase-2/PHASE_2C_SECURITY_REMEDIATION_REPORT.md) (This remediation report)

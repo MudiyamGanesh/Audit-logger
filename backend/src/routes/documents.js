@@ -820,12 +820,35 @@ router.delete(
 
       // 3. Delete from Supabase Storage first to prevent orphaned files
       if (req.supabase.storage?.from) {
-        const { error: storageError } = await req.supabase.storage
-          .from(attachment.bucket_id || 'document-attachments')
-          .remove([attachment.storage_path]);
+        let storageError = null;
+        try {
+          const res = await req.supabase.storage
+            .from(attachment.bucket_id || 'document-attachments')
+            .remove([attachment.storage_path]);
+          storageError = res?.error || null;
+        } catch (err) {
+          storageError = err;
+        }
 
         if (storageError) {
-          logger.warn('Storage deletion error:', { error: storageError.message });
+          const msg = (storageError.message || '').toLowerCase();
+          const status = storageError.statusCode || storageError.status;
+          const isNotFound = status === 404 || status === '404' ||
+            msg.includes('not found') || msg.includes('does not exist') || msg.includes('nosuchkey');
+
+          if (isNotFound) {
+            // Missing Storage object is safe to treat as already removed; proceed with metadata cleanup
+            logger.info('Attachment storage object already missing, proceeding with metadata deletion:', {
+              storagePath: attachment.storage_path
+            });
+          } else {
+            // Genuine Storage service failure: abort operation, preserve DB metadata and throw error
+            logger.error('Failed to delete attachment from storage:', {
+              storagePath: attachment.storage_path,
+              error: storageError.message
+            });
+            throw new InternalServerError('Failed to delete attachment file from storage');
+          }
         }
       }
 

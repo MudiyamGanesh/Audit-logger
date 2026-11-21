@@ -118,6 +118,9 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.update_document_with_audit(UUID, TEXT, TEXT, TEXT, TEXT, JSONB, TEXT, TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.update_document_with_audit(UUID, TEXT, TEXT, TEXT, TEXT, JSONB, TEXT, TEXT, TEXT) TO authenticated;
+
 -- -----------------------------------------------------------------------------
 -- 2. FIX NULL-SAFE OWNERSHIP IN delete_document_with_audit
 -- -----------------------------------------------------------------------------
@@ -210,6 +213,9 @@ BEGIN
   END IF;
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.delete_document_with_audit(UUID, BOOLEAN, TEXT, TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.delete_document_with_audit(UUID, BOOLEAN, TEXT, TEXT, TEXT) TO authenticated;
 
 -- -----------------------------------------------------------------------------
 -- 3. HARDEN STORAGE RLS POLICIES WITH is_active_user()

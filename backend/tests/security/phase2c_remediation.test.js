@@ -29,10 +29,12 @@ describe('Security & Reliability: Phase 2C Targeted Remediation', () => {
   let emittedAuditLogs = [];
   let simulateDbInsertError = false;
   let simulateAuditRpcError = false;
+  let simulateStorageRemoveError = null;
 
   function resetState() {
     simulateDbInsertError = false;
     simulateAuditRpcError = false;
+    simulateStorageRemoveError = null;
     documentRouter.setTestAuditClient(null);
 
     mockDocs = [
@@ -144,6 +146,18 @@ describe('Security & Reliability: Phase 2C Targeted Remediation', () => {
             return Promise.resolve({ data: { path }, error: null });
           },
           remove: async (paths) => {
+            if (simulateStorageRemoveError === 'service_failure') {
+              return Promise.resolve({
+                data: null,
+                error: { message: 'Storage service unavailable: 503 Internal Server Error', status: 503 }
+              });
+            }
+            if (simulateStorageRemoveError === 'not_found') {
+              return Promise.resolve({
+                data: null,
+                error: { message: 'The resource was not found: NoSuchKey', status: 404 }
+              });
+            }
             mockStorageFiles = mockStorageFiles.filter(f => !paths.includes(f));
             return Promise.resolve({ data: paths, error: null });
           },
@@ -324,6 +338,53 @@ describe('Security & Reliability: Phase 2C Targeted Remediation', () => {
 
       expect(res.status).toBe(403);
       expect(res.body.error.code).toBe('FORBIDDEN');
+    });
+
+    it('successfully deletes attachment and metadata on Storage deletion success', async () => {
+      expect(mockStorageFiles.length).toBe(1);
+      expect(mockAttachments.length).toBe(1);
+
+      const res = await request(app)
+        .delete(`/api/v1/documents/${docId}/attachments/${attachmentId}`)
+        .set('Authorization', 'Bearer author-token');
+
+      expect(res.status).toBe(200);
+      expect(res.body.status).toBe('success');
+      expect(res.body.data.attachmentId).toBe(attachmentId);
+      expect(mockStorageFiles.length).toBe(0);
+      expect(mockAttachments.length).toBe(0);
+      expect(emittedAuditLogs.some(l => l.p_action === 'ATTACHMENT_DELETE')).toBe(true);
+    });
+
+    it('safely handles missing Storage objects by deleting DB metadata and emitting audit log (returns 200)', async () => {
+      simulateStorageRemoveError = 'not_found';
+
+      const res = await request(app)
+        .delete(`/api/v1/documents/${docId}/attachments/${attachmentId}`)
+        .set('Authorization', 'Bearer author-token');
+
+      expect(res.status).toBe(200);
+      expect(res.body.status).toBe('success');
+      expect(res.body.data.attachmentId).toBe(attachmentId);
+      // DB record is deleted even though storage object was already absent
+      expect(mockAttachments.find(a => a.id === attachmentId)).toBeUndefined();
+      // Audit log is reliably emitted
+      expect(emittedAuditLogs.some(l => l.p_action === 'ATTACHMENT_DELETE')).toBe(true);
+    });
+
+    it('aborts and preserves DB metadata when genuine Storage service failure occurs (returns 500)', async () => {
+      simulateStorageRemoveError = 'service_failure';
+
+      const res = await request(app)
+        .delete(`/api/v1/documents/${docId}/attachments/${attachmentId}`)
+        .set('Authorization', 'Bearer author-token');
+
+      expect(res.status).toBe(500);
+      expect(res.body.error.code).toBe('INTERNAL_SERVER_ERROR');
+      // DB metadata MUST be preserved intact
+      expect(mockAttachments.find(a => a.id === attachmentId)).toBeDefined();
+      // Audit log must NOT be emitted for a failed deletion
+      expect(emittedAuditLogs.some(l => l.p_action === 'ATTACHMENT_DELETE')).toBe(false);
     });
   });
 
