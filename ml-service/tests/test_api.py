@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 import pytest
+from fastapi.testclient import TestClient
 from src.schemas.features import FEATURE_DIM
 from src.data.synthetic_generator import SyntheticAuditGenerator
 
@@ -166,6 +167,32 @@ def test_training_concurrency_lock(test_client, auth_headers):
         assert res.json()["error"]["code"] == "CONCURRENT_TRAINING_CONFLICT"
     finally:
         train._TRAINING_LOCK.release()
+
+
+def test_payload_too_large_rejection(test_client, auth_headers):
+    """Requests with Content-Length exceeding 10MB must be rejected with 413."""
+    res = test_client.post(
+        "/api/v1/features/extract",
+        headers={**auth_headers, "Content-Length": str(15 * 1024 * 1024)},
+        json={"events": []}
+    )
+    assert res.status_code == 413
+    assert res.json()["error"]["code"] == "PAYLOAD_TOO_LARGE"
+
+
+def test_production_startup_secret_fail_closed(monkeypatch):
+    """In production environment, service startup must fail if secret is missing or insecure."""
+    from src.main import create_app
+    from src.config import settings
+
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "ml_service_secret", None)
+
+    app = create_app()
+    with pytest.raises(RuntimeError) as exc_info:
+        with TestClient(app):
+            pass
+    assert "production" in str(exc_info.value).lower()
 
 
 def test_feature_extraction_endpoint(test_client, auth_headers):

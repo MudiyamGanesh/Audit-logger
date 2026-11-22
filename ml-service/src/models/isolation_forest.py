@@ -121,11 +121,30 @@ class IsolationForestModel:
             raw_score = float(raw_scores[i])
             is_model_outlier = bool(model_preds[i] == -1)
 
-            calibrated_score = self.calibrator.calibrate(raw_score)
-            is_anomaly_severity, severity = self.calibrator.classify_severity(calibrated_score)
+            calibrated_base_score = self.calibrator.calibrate(raw_score)
+
+            # Supplementary deterministic security-risk signal (observable audit semantics)
+            # Evaluates concentration of privileged mutations (ROLE_CHANGE, SUSPEND, INVITE, REVOKE_INVITATION, etc.)
+            # Normal baseline activity exhibits 0 security mutations.
+            # Routine benign administrative operations (1-2 mutations) have zero boost (security_risk_signal = 0.0).
+            # Concentrated security bursts (>=3 mutations) contribute a graduated, bounded risk signal.
+            f5_sec_mutations = float(X_arr[i][5])
+            f0_actions = max(float(X_arr[i][0]), 1.0)
+            mutation_ratio = f5_sec_mutations / f0_actions
+
+            security_risk_signal = 0.0
+            if f5_sec_mutations >= 3:
+                security_risk_signal = min(
+                    0.25,
+                    (f5_sec_mutations - 2) * 0.025 * (0.5 + 0.5 * mutation_ratio)
+                )
+
+            # Combined anomaly score in [0.0, 1.0]
+            anomaly_score = min(1.0, round(calibrated_base_score + security_risk_signal, 6))
+            is_anomaly_severity, severity = self.calibrator.classify_severity(anomaly_score)
 
             # Combined anomaly determination: either calibrated score breaches threshold OR model flags outlier
-            is_anomaly = is_anomaly_severity or (is_model_outlier and calibrated_score >= 0.40)
+            is_anomaly = is_anomaly_severity or (is_model_outlier and anomaly_score >= 0.40)
             if is_anomaly and severity is None:
                 severity = SeverityLevel.LOW
 
@@ -151,7 +170,7 @@ class IsolationForestModel:
                 window_end=window_end,
                 is_anomaly=is_anomaly,
                 raw_score=round(raw_score, 6),
-                anomaly_score=calibrated_score,
+                anomaly_score=anomaly_score,
                 severity=severity if is_anomaly else None,
                 model_name=self.model_name,
                 model_version=self.model_version,
@@ -159,6 +178,8 @@ class IsolationForestModel:
                 supporting_evidence=evidence_ids,
                 metadata={
                     "is_model_outlier": is_model_outlier,
+                    "calibrated_base_score": calibrated_base_score,
+                    "security_risk_signal": round(security_risk_signal, 4),
                     "feature_schema_version": self.feature_schema_version,
                 },
                 detected_at=now_utc

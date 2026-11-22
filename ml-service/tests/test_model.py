@@ -151,3 +151,38 @@ def test_artifact_path_traversal_defense(temp_artifact_dir):
     # Valid version identifiers should pass
     mgr.validate_version_identifier("v1.0.0")
     mgr.validate_version_identifier("model-2026_01.1")
+
+
+def test_privilege_abuse_detection_and_benign_administrative_resistance(temp_artifact_dir):
+    """Verify concentrated privilege abuse triggers HIGH alert, while benign admin operations stay below alert threshold."""
+    from datetime import datetime, timezone, timedelta
+    gen = SyntheticAuditGenerator(seed=42)
+    train_ds = gen.generate_dataset(n_normal=50, n_per_anomaly=0)
+    X_train = np.array([v.feature_vector for v in train_ds.vectors], dtype=np.float64)
+
+    model = IsolationForestModel(random_state=42)
+    model.fit(X_train)
+
+    # 1. Concentrated privilege abuse (multiple mutations in window) -> must breach HIGH threshold (>= 0.70)
+    priv_window = gen.generate_privilege_abuse_window(
+        actor_id="bad-admin",
+        window_start=datetime(2026, 11, 23, 10, 0, 0, tzinfo=timezone.utc)
+    )
+    pred_abuse = model.predict_vectors([priv_window.vector])[0]
+    assert pred_abuse.anomaly_score >= 0.70
+    assert pred_abuse.is_anomaly is True
+
+    # 2. Benign administration (1 user invite + 8 document updates) -> must stay below HIGH threshold (< 0.70)
+    t = datetime(2026, 11, 23, 10, 0, 0, tzinfo=timezone.utc)
+    from src.schemas.audit import AuditEvent
+    from src.features.vectorizer import FeatureVectorizer
+    benign_events = [
+        AuditEvent(id="b-0", actor_id="admin-1", action="INVITE", entity_type="profiles", timestamp=t, ip_address="192.168.1.1", entity_id="u-new")
+    ]
+    for i in range(1, 8):
+        benign_events.append(
+            AuditEvent(id=f"b-{i}", actor_id="admin-1", action="UPDATE", entity_type="documents", timestamp=t + timedelta(minutes=i * 6), ip_address="192.168.1.1", entity_id=f"doc-{i % 3}")
+        )
+    benign_vec = FeatureVectorizer.vectorize_window(benign_events, "admin-1", t, t + timedelta(hours=1))
+    pred_benign = model.predict_vectors([benign_vec])[0]
+    assert pred_benign.anomaly_score < 0.70

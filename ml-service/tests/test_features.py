@@ -160,3 +160,21 @@ def test_invalid_window_hours_raises_value_error():
 
     with pytest.raises(ValueError):
         TimeWindowAggregator.partition_into_windows([], window_hours=12)
+
+
+def test_revoke_invitation_action_mapping_and_security_mutation():
+    """Verify REVOKE_INVITATION is an emitted action and increments security_mutation_count."""
+    from src.schemas.audit import BACKEND_EMITTED_ACTIONS
+    assert "REVOKE_INVITATION" in BACKEND_EMITTED_ACTIONS
+    assert "REVOKE_INVITATION" in FeatureVectorizer.SECURITY_MUTATIONS
+
+    t = datetime(2026, 11, 22, 10, 0, 0, tzinfo=timezone.utc)
+    event = AuditEvent(
+        id="revoke-1",
+        actor_id="admin-1",
+        action="REVOKE_INVITATION",
+        entity_type="profiles",
+        timestamp=t
+    )
+    vec = FeatureVectorizer.vectorize_window([event], "admin-1", t, t + timedelta(hours=1))
+    assert vec.feature_vector[5] == 1.0  # f5 security_mutation_count
