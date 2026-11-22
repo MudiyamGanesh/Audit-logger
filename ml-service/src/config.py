@@ -1,7 +1,8 @@
 """Configuration settings for ML Anomaly Detection Service."""
 
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Set
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,8 +15,33 @@ class Settings(BaseSettings):
     environment: str = "development"
     log_level: str = "INFO"
 
+    # Known insecure defaults rejected in all environments
+    KNOWN_INSECURE_SECRETS: Set[str] = {
+        "development-internal-ml-secret-key-32chars",
+        "secret",
+        "changeme",
+        "password",
+        "admin",
+        "12345678",
+        "default",
+    }
+
     # Internal Security Boundary (Shared secret with Express backend)
-    ml_service_secret: str = "development-internal-ml-secret-key-32chars"
+    # Must be explicitly configured via environment variable ML_SERVICE_SECRET.
+    # Default is None to enforce fail-closed behavior if unconfigured.
+    ml_service_secret: Optional[str] = None
+
+    @field_validator("ml_service_secret")
+    @classmethod
+    def validate_secret_entropy(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None:
+            clean = v.strip()
+            if len(clean) < 32:
+                raise ValueError("ML_SERVICE_SECRET must be at least 32 characters in length")
+            if clean in cls.KNOWN_INSECURE_SECRETS:
+                raise ValueError("ML_SERVICE_SECRET cannot be a known default or insecure literal")
+            return clean
+        return None
 
     # Model & Feature Specification
     model_name: str = "IsolationForest"

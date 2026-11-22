@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from .features import FeatureVector
 
 
@@ -53,12 +53,23 @@ class AnomalyPrediction(BaseModel):
 class TrainModelRequest(BaseModel):
     """Request payload for model training."""
 
-    events: Optional[List[Dict[str, Any]]] = Field(None, description="Audit events to extract features from")
-    features: Optional[List[FeatureVector]] = Field(None, description="Pre-extracted feature vectors for training")
-    contamination: Optional[float] = Field(None, ge=0.001, le=0.5, description="Expected anomaly fraction")
-    n_estimators: Optional[int] = Field(None, ge=10, le=500, description="Number of isolation trees")
+    events: Optional[List[Dict[str, Any]]] = Field(None, max_length=10000, description="Audit events to extract features from (max 10,000)")
+    features: Optional[List[FeatureVector]] = Field(None, max_length=10000, description="Pre-extracted feature vectors for training (max 10,000)")
+    contamination: Optional[float] = Field(None, ge=0.001, le=0.20, description="Expected anomaly fraction")
+    n_estimators: Optional[int] = Field(None, ge=10, le=300, description="Number of isolation trees")
     random_state: Optional[int] = Field(None, description="Seed for deterministic training")
-    model_version: Optional[str] = Field(None, description="Optional version identifier")
+    model_version: Optional[str] = Field(
+        None,
+        pattern=r"^[a-zA-Z0-9_\-\.]{1,64}$",
+        description="Optional version identifier (alphanumeric, dash, underscore, dot, max 64 chars)"
+    )
+
+    @field_validator("model_version")
+    @classmethod
+    def validate_model_version(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and (".." in v or "/" in v or "\\" in v):
+            raise ValueError("model_version must not contain relative traversal sequences or slashes")
+        return v
 
 
 class TrainModelResponse(BaseModel):
@@ -76,9 +87,20 @@ class TrainModelResponse(BaseModel):
 class PredictRequest(BaseModel):
     """Request payload for anomaly inference."""
 
-    events: Optional[List[Dict[str, Any]]] = Field(None, description="Raw audit events to evaluate")
-    features: Optional[List[FeatureVector]] = Field(None, description="Pre-extracted feature vectors to evaluate")
-    model_version: Optional[str] = Field(None, description="Target model version (or active model by default)")
+    events: Optional[List[Dict[str, Any]]] = Field(None, max_length=10000, description="Raw audit events to evaluate (max 10,000)")
+    features: Optional[List[FeatureVector]] = Field(None, max_length=10000, description="Pre-extracted feature vectors to evaluate (max 10,000)")
+    model_version: Optional[str] = Field(
+        None,
+        pattern=r"^[a-zA-Z0-9_\-\.]{1,64}$",
+        description="Target model version (alphanumeric, dash, underscore, dot, max 64 chars)"
+    )
+
+    @field_validator("model_version")
+    @classmethod
+    def validate_model_version(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and (".." in v or "/" in v or "\\" in v):
+            raise ValueError("model_version must not contain relative traversal sequences or slashes")
+        return v
 
 
 class PredictResponse(BaseModel):

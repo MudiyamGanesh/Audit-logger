@@ -70,8 +70,20 @@ async def ml_service_exception_handler(request: Request, exc: MLServiceException
 
 
 async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
-    """Format Pydantic request validation exceptions into standardized JSON."""
-    logger.warning(f"Request validation error on {request.url.path}: {exc.errors()}")
+    """Format Pydantic request validation exceptions into standardized JSON, sanitizing raw input payload."""
+    sanitized_errors = []
+    for err in exc.errors():
+        clean_err = {
+            "type": err.get("type"),
+            "loc": err.get("loc"),
+            "msg": err.get("msg"),
+        }
+        # Stringify any context objects to ensure clean JSON serialization and eliminate input leaks
+        if "ctx" in err and isinstance(err["ctx"], dict):
+            clean_err["ctx"] = {k: str(v) for k, v in err["ctx"].items()}
+        sanitized_errors.append(clean_err)
+
+    logger.warning(f"Request validation error on {request.url.path}: {sanitized_errors}")
     return JSONResponse(
         status_code=422,
         content={
@@ -79,7 +91,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
             "error": {
                 "code": "VALIDATION_ERROR",
                 "message": "Request body validation failed",
-                "details": exc.errors()
+                "details": sanitized_errors
             }
         }
     )

@@ -13,11 +13,11 @@
 ## 1. Executive Summary
 
 Phase 4 Stage 1 implements and validates an independent Python-based Machine Learning Anomaly Detection Service for the Audit Logger platform. The service combines:
-- **FastAPI Foundation (WP-4.1):** Clean microservice scaffold, structured logging, Pydantic settings and validation, centralized exception handlers, and internal service key authentication (`X-Internal-Service-Key`).
-- **Feature Engineering & Synthetic Data (WP-4.2):** Full implementation of the approved 12-dimensional behavioral feature vector, sliding temporal window aggregator (supporting 1-hour and 24-hour windows), and a deterministic 8-scenario synthetic audit event generator.
-- **Isolation Forest & Score Calibration (WP-4.3):** scikit-learn Isolation Forest model wrapper, stable sigmoid score calibration (anchored to training baseline distribution with zero per-batch min-max dependency), model artifact manager with schema versioning guards, and comprehensive REST API endpoints.
+- **FastAPI Foundation (WP-4.1):** Clean microservice scaffold, structured logging, Pydantic settings and validation, centralized exception handlers, fail-closed internal service key authentication (`X-Internal-Service-Key`), training concurrency locking, and response sanitization.
+- **Feature Engineering & Synthetic Data (WP-4.2):** Full implementation of the approved 12-dimensional behavioral feature vector, sliding temporal window aggregator (supporting strictly 1-hour and 24-hour windows), and a deterministic 8-scenario synthetic audit event generator.
+- **Isolation Forest & Score Calibration (WP-4.3):** scikit-learn Isolation Forest model wrapper, stable sigmoid score calibration (anchored to training baseline distribution with zero per-batch min-max dependency), model artifact manager with path traversal defense and schema versioning guards, and comprehensive REST API endpoints.
 
-All 19 automated unit and integration tests pass with 0 errors. A controlled evaluation benchmark verified that the model detects 100% of anomalous scenarios (70/70 True Positives, 0 False Negatives) with an overall F1-score of **89.17%** and accuracy of **92.27%**.
+All **28 automated unit and integration tests** pass with 0 errors. A multi-threshold evaluation benchmark verified performance across four severity thresholds (0.40, 0.55, 0.70, 0.85), achieving **92.86% precision** and **92.86% recall** at the frozen operating threshold of **0.70** (FPR: 3.33%) and **100% recall** at the screening threshold of **0.40** (FPR: 11.33%). All 10 findings from `PHASE_4_STAGE_1_CODE_REVIEW_CODEX.md` have been fully remediated.
 
 ---
 
@@ -163,9 +163,12 @@ Implemented in `src/data/synthetic_generator.py` to overcome the staging databas
 ## 5. Security & Isolation Verification
 
 1. **Zero Service-Role Key Exposure:** `SUPABASE_SERVICE_ROLE_KEY` is completely absent from `ml-service/`.
-2. **Mutual Internal Authentication:** All operational endpoints require `X-Internal-Service-Key` validated via `hmac.compare_digest`.
-3. **Database Isolation:** The service operates 100% in-memory with supplied data. Zero queries were executed against production or staging Supabase databases.
-4. **Immutability Protection:** No audit log deletion, update, or schema modification can be triggered from this service.
+2. **Mutual Internal Authentication (Remediated F4S1-01):** All operational endpoints require `X-Internal-Service-Key` validated via `hmac.compare_digest`. Service fails closed if the secret is unconfigured or has insufficient entropy.
+3. **Artifact Store Containment (Remediated F4S1-04):** Version identifiers are validated against `^[a-zA-Z0-9_\-\.]{1,64}$` and path resolution verifies containment within `artifact_dir` via `Path.relative_to()`.
+4. **Concurrency & Resource Protection (Remediated F4S1-05):** Single-flight training lock rejects concurrent training attempts with HTTP 429. CPU-intensive fitting is offloaded to worker threads via `asyncio.to_thread()`, and scikit-learn core usage is bounded (`n_jobs=1`).
+5. **Data Privacy (Remediated F4S1-10):** Validation exception handlers strip raw `input` fields to eliminate sensitive data or credential leakage in error responses.
+6. **Database Isolation:** The service operates 100% in-memory with supplied data. Zero queries were executed against production or staging Supabase databases.
+7. **Immutability Protection:** No audit log deletion, update, or schema modification can be triggered from this service.
 
 ---
 
@@ -183,29 +186,39 @@ python -m pytest tests -v
 platform win32 -- Python 3.14.2, pytest-9.1.1, pluggy-1.6.0
 rootdir: E:\wrkspc\Audit-logger\ml-service
 configfile: pyproject.toml
-collected 19 items
+plugins: anyio-4.12.1, langsmith-0.8.5, asyncio-1.4.0
+collected 28 items
 
-tests/test_api.py::test_health_endpoint PASSED                           [  5%]
-tests/test_api.py::test_readiness_endpoint PASSED                        [ 10%]
-tests/test_api.py::test_auth_enforcement_on_protected_endpoints PASSED   [ 15%]
-tests/test_api.py::test_feature_extraction_endpoint PASSED               [ 21%]
-tests/test_api.py::test_end_to_end_train_and_predict_flow PASSED         [ 26%]
-tests/test_features.py::test_feature_dimensions_and_names PASSED         [ 31%]
-tests/test_features.py::test_empty_events_vectorization PASSED           [ 36%]
-tests/test_features.py::test_deterministic_vectorization PASSED          [ 42%]
-tests/test_features.py::test_multi_hour_window_aggregation PASSED        [ 47%]
-tests/test_features.py::test_division_by_zero_protection PASSED          [ 52%]
+tests/test_api.py::test_health_endpoint PASSED                           [  3%]
+tests/test_api.py::test_readiness_endpoint PASSED                        [  7%]
+tests/test_api.py::test_auth_enforcement_on_protected_endpoints PASSED   [ 10%]
+tests/test_api.py::test_auth_missing_empty_invalid_credentials PASSED    [ 14%]
+tests/test_api.py::test_model_version_path_traversal_rejection PASSED    [ 17%]
+tests/test_api.py::test_validation_error_sanitization PASSED             [ 21%]
+tests/test_api.py::test_window_hours_validation PASSED                   [ 25%]
+tests/test_api.py::test_training_concurrency_lock PASSED                 [ 28%]
+tests/test_api.py::test_feature_extraction_endpoint PASSED               [ 32%]
+tests/test_api.py::test_end_to_end_train_and_predict_flow PASSED         [ 35%]
+tests/test_features.py::test_feature_dimensions_and_names PASSED         [ 39%]
+tests/test_features.py::test_empty_events_vectorization PASSED           [ 42%]
+tests/test_features.py::test_deterministic_vectorization PASSED          [ 46%]
+tests/test_features.py::test_multi_hour_window_aggregation PASSED        [ 50%]
+tests/test_features.py::test_division_by_zero_protection PASSED          [ 53%]
 tests/test_features.py::test_security_mutation_and_failed_auth_features PASSED [ 57%]
-tests/test_model.py::test_model_training_and_inference PASSED            [ 63%]
-tests/test_model.py::test_score_calibration_stability_across_batches PASSED [ 68%]
-tests/test_model.py::test_artifact_save_and_reload PASSED                [ 73%]
-tests/test_model.py::test_invalid_input_matrix_rejected PASSED           [ 78%]
-tests/test_model.py::test_incompatible_feature_schema_rejection PASSED   [ 84%]
-tests/test_synthetic.py::test_reproducible_generation PASSED             [ 89%]
-tests/test_synthetic.py::test_all_supported_anomaly_scenarios PASSED     [ 94%]
+tests/test_features.py::test_mixed_naive_and_timezone_aware_sorting PASSED [ 60%]
+tests/test_features.py::test_missing_ip_and_entity_cardinality_returns_zero PASSED [ 64%]
+tests/test_features.py::test_invalid_window_hours_raises_value_error PASSED [ 67%]
+tests/test_model.py::test_model_training_and_inference PASSED            [ 71%]
+tests/test_model.py::test_score_calibration_stability_across_batches PASSED [ 75%]
+tests/test_model.py::test_artifact_save_and_reload PASSED                [ 78%]
+tests/test_model.py::test_invalid_input_matrix_rejected PASSED           [ 82%]
+tests/test_model.py::test_incompatible_feature_schema_rejection PASSED   [ 85%]
+tests/test_model.py::test_artifact_path_traversal_defense PASSED         [ 89%]
+tests/test_synthetic.py::test_reproducible_generation PASSED             [ 92%]
+tests/test_synthetic.py::test_all_supported_anomaly_scenarios PASSED     [ 96%]
 tests/test_synthetic.py::test_dataset_train_val_test_splits_isolation PASSED [100%]
 
-============================= 19 passed in 4.47s ==============================
+============================= 28 passed in 1.42s ==============================
 ```
 
 ---

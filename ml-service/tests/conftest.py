@@ -12,6 +12,15 @@ from src.config import settings
 from src.schemas.audit import AuditEvent
 from src.data.synthetic_generator import SyntheticAuditGenerator
 
+# Explicit test secret with sufficient entropy (> 32 chars)
+TEST_SERVICE_SECRET = "test-explicit-internal-service-secret-32-chars-long!"
+
+
+@pytest.fixture(autouse=True)
+def configure_test_secret(monkeypatch):
+    """Ensure a valid explicit test secret is configured by default for tests."""
+    monkeypatch.setattr(settings, "ml_service_secret", TEST_SERVICE_SECRET)
+
 
 @pytest.fixture
 def temp_artifact_dir(monkeypatch):
@@ -32,8 +41,8 @@ def test_client(temp_artifact_dir):
 
 @pytest.fixture
 def auth_headers():
-    """Valid internal authentication headers."""
-    return {"X-Internal-Service-Key": settings.ml_service_secret}
+    """Valid internal authentication headers using explicit test credentials."""
+    return {"X-Internal-Service-Key": TEST_SERVICE_SECRET}
 
 
 @pytest.fixture

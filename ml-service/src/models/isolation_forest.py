@@ -56,14 +56,14 @@ class IsolationForestModel:
         if X_arr.shape[0] < 5:
             raise InvalidInputError(f"Insufficient training samples: got {X_arr.shape[0]}, need at least 5")
 
-        # Initialize scikit-learn IsolationForest
+        # Initialize scikit-learn IsolationForest (bounded single-worker CPU usage)
         self.model = IsolationForest(
             n_estimators=self.n_estimators,
             max_samples=self.max_samples,
             contamination=self.contamination,
             random_state=self.random_state,
             bootstrap=False,
-            n_jobs=-1
+            n_jobs=1
         )
 
         self.model.fit(X_arr)

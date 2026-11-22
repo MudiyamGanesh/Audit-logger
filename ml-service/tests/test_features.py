@@ -111,10 +111,52 @@ def test_security_mutation_and_failed_auth_features():
         AuditEvent(id="2", actor_id="admin-1", action="SUSPEND", entity_type="profiles", timestamp=t + timedelta(seconds=10)),
         AuditEvent(id="3", actor_id="admin-1", action="LOGIN_FAILURE", entity_type="auth_session", timestamp=t + timedelta(seconds=20)),
         AuditEvent(id="4", actor_id="admin-1", action="LOGIN_FAILURE", entity_type="auth_session", timestamp=t + timedelta(seconds=30)),
+        AuditEvent(id="5", actor_id="admin-1", action="ROLE_CHANGE", entity_type="profiles", timestamp=t + timedelta(seconds=40)),
     ]
 
     vec = FeatureVectorizer.vectorize_window(events, "admin-1", t, t + timedelta(hours=1))
-    # f5 is security_mutation_count
-    assert vec.feature_vector[5] == 2.0
+    # f5 is security_mutation_count (INVITE + SUSPEND + ROLE_CHANGE = 3)
+    assert vec.feature_vector[5] == 3.0
     # f6 is failed_auth_count
     assert vec.feature_vector[6] == 2.0
+
+
+def test_mixed_naive_and_timezone_aware_sorting():
+    """Events with naive and aware datetimes must sort cleanly without TypeError (F4S1-06)."""
+    naive_dt = datetime(2026, 11, 22, 10, 15, 0)
+    aware_dt = datetime(2026, 11, 22, 10, 30, 0, tzinfo=timezone.utc)
+
+    e1 = AuditEvent(id="1", actor_id="u1", action="CREATE", entity_type="documents", timestamp=naive_dt)
+    e2 = AuditEvent(id="2", actor_id="u1", action="UPDATE", entity_type="documents", timestamp=aware_dt)
+
+    # Must not raise TypeError: can't compare offset-naive and offset-aware datetimes
+    windows = TimeWindowAggregator.partition_into_windows([e2, e1], window_hours=1)
+    assert len(windows) == 1
+    events_in_window = list(windows.values())[0]
+    assert events_in_window[0].id == "1"
+    assert events_in_window[1].id == "2"
+
+
+def test_missing_ip_and_entity_cardinality_returns_zero():
+    """Missing or empty IPs and entity IDs must produce 0.0 cardinality, not 1.0 (F4S1-07)."""
+    t = datetime(2026, 11, 22, 10, 0, 0, tzinfo=timezone.utc)
+    events = [
+        AuditEvent(id="1", actor_id="u1", action="READ", entity_type="documents", timestamp=t, ip_address=None, entity_id=None),
+        AuditEvent(id="2", actor_id="u1", action="READ", entity_type="documents", timestamp=t + timedelta(seconds=10), ip_address="", entity_id=""),
+    ]
+
+    vec = FeatureVectorizer.vectorize_window(events, "u1", t, t + timedelta(hours=1))
+    # f9 is distinct_ip_count
+    assert vec.feature_vector[9] == 0.0
+    # f10 is distinct_entities_count
+    assert vec.feature_vector[10] == 0.0
+
+
+def test_invalid_window_hours_raises_value_error():
+    """TimeWindowAggregator must reject non-(1, 24) window hours (F4S1-08)."""
+    t = datetime(2026, 11, 22, 10, 0, 0, tzinfo=timezone.utc)
+    with pytest.raises(ValueError):
+        TimeWindowAggregator.floor_timestamp_to_window(t, window_hours=6)
+
+    with pytest.raises(ValueError):
+        TimeWindowAggregator.partition_into_windows([], window_hours=12)

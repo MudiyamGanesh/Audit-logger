@@ -9,13 +9,23 @@ from .windowing import TimeWindowAggregator
 
 
 class FeatureVectorizer:
-    """Extracts normalized 12-dimensional behavioral vectors from audit log events."""
+    """
+    Extracts 12-dimensional behavioral vectors from audit log events.
+    
+    Feature units and types:
+    - f0 (total_actions): Raw event count in observation window.
+    - f1-f4 (ratios): Normalized fraction in [0.0, 1.0] of total actions.
+    - f5-f6 (counts): Raw frequency counts of security mutations and failed auth events.
+    - f7-f8 (ratios): Normalized fraction in [0.0, 1.0] of off-hours and weekend actions.
+    - f9-f10 (cardinalities): Count of observed unique IPs and unique entity IDs (0.0 if none).
+    - f11 (inter_arrival_variance): Population variance of consecutive delta-times (seconds squared).
+    """
 
     CREATE_ACTIONS = {"CREATE", "ATTACHMENT_UPLOAD"}
     UPDATE_ACTIONS = {"UPDATE", "RESTORE"}
     DELETE_ACTIONS = {"DELETE", "SOFT_DELETE", "HARD_DELETE", "ATTACHMENT_DELETE"}
     READ_ACTIONS = {"READ", "EXPORT"}
-    SECURITY_MUTATIONS = {"PERMISSION_CHANGE", "INVITE", "ACTIVATE", "SUSPEND", "REACTIVATE"}
+    SECURITY_MUTATIONS = {"PERMISSION_CHANGE", "ROLE_CHANGE", "INVITE", "ACTIVATE", "SUSPEND", "REACTIVATE"}
     FAILED_AUTH_ACTIONS = {"LOGIN_FAILURE", "ACCESS_DENIED"}
 
     @classmethod
@@ -53,7 +63,14 @@ class FeatureVectorizer:
         unique_ips = set()
         unique_entities = set()
 
-        # Sort events chronologically to compute inter-arrival variance
+        # Normalize all event timestamps to UTC-aware datetimes before sorting
+        for e in events:
+            if e.timestamp.tzinfo is None:
+                e.timestamp = e.timestamp.replace(tzinfo=timezone.utc)
+            else:
+                e.timestamp = e.timestamp.astimezone(timezone.utc)
+
+        # Sort events chronologically to compute inter-arrival variance safely
         sorted_events = sorted(events, key=lambda e: e.timestamp)
         timestamps_seconds: List[float] = []
 
@@ -71,7 +88,7 @@ class FeatureVectorizer:
                 read_count += 1
 
             # Security mutations: explicit verbs or administrative profile tampering
-            if action in cls.SECURITY_MUTATIONS or (e.entity_type == "profiles" and action in ("UPDATE", "DELETE")):
+            if action in cls.SECURITY_MUTATIONS or (e.entity_type == "profiles" and action in ("UPDATE", "DELETE", "ROLE_CHANGE")):
                 security_mutations += 1
 
             # Failed authentication
@@ -80,11 +97,6 @@ class FeatureVectorizer:
 
             # Temporal features (evaluated in UTC)
             ts = e.timestamp
-            if ts.tzinfo is None:
-                ts = ts.replace(tzinfo=timezone.utc)
-            else:
-                ts = ts.astimezone(timezone.utc)
-
             timestamps_seconds.append(ts.timestamp())
 
             if ts.hour < 8 or ts.hour >= 19:
@@ -98,7 +110,7 @@ class FeatureVectorizer:
             if e.entity_id:
                 unique_entities.add(e.entity_id)
 
-        # Compute inter-arrival variance
+        # Compute inter-arrival variance (units: seconds squared)
         if len(timestamps_seconds) >= 2:
             deltas = np.diff(timestamps_seconds)
             inter_arrival_variance = float(np.var(deltas, ddof=0))
@@ -107,7 +119,7 @@ class FeatureVectorizer:
 
         activity_counts["TOTAL"] = total_actions
 
-        # Assemble normalized 12-dimensional vector in exact approved order
+        # Assemble 12-dimensional vector in exact approved order
         f0_total_actions = float(total_actions)
         f1_create_ratio = float(create_count) / total_actions
         f2_update_ratio = float(update_count) / total_actions
@@ -117,8 +129,8 @@ class FeatureVectorizer:
         f6_failed_auth_count = float(failed_auth_count)
         f7_off_hours_ratio = float(off_hours_count) / total_actions
         f8_weekend_ratio = float(weekend_count) / total_actions
-        f9_distinct_ip_count = float(len(unique_ips)) if unique_ips else 1.0
-        f10_distinct_entities_count = float(len(unique_entities)) if unique_entities else 1.0
+        f9_distinct_ip_count = float(len(unique_ips))
+        f10_distinct_entities_count = float(len(unique_entities))
         f11_inter_arrival_variance = float(inter_arrival_variance)
 
         vector_12d = [

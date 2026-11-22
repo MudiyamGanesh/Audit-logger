@@ -125,3 +125,29 @@ def test_incompatible_feature_schema_rejection(temp_artifact_dir):
 
     with pytest.raises(IncompatibleModelError):
         mgr.load_model("incompatible-v1.0")
+
+
+def test_artifact_path_traversal_defense(temp_artifact_dir):
+    """Artifact manager must prevent path traversal when saving or loading (F4S1-04)."""
+    mgr = ModelArtifactManager(artifact_dir=temp_artifact_dir)
+
+    # Test directory traversal resolution
+    with pytest.raises(InvalidInputError):
+        mgr.resolve_safe_version_dir("../../etc")
+
+    with pytest.raises(InvalidInputError):
+        mgr.resolve_safe_version_dir("nested/../../escape")
+
+    # Test version identifier pattern validation
+    with pytest.raises(InvalidInputError):
+        mgr.validate_version_identifier("bad;version!")
+
+    with pytest.raises(InvalidInputError):
+        mgr.validate_version_identifier("version with spaces")
+
+    with pytest.raises(InvalidInputError):
+        mgr.validate_version_identifier("../traversal")
+
+    # Valid version identifiers should pass
+    mgr.validate_version_identifier("v1.0.0")
+    mgr.validate_version_identifier("model-2026_01.1")

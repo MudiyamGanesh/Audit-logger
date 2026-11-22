@@ -49,9 +49,16 @@ class FeatureVector(BaseModel):
 class ExtractFeaturesRequest(BaseModel):
     """Request payload for feature extraction."""
 
-    events: List[Any] = Field(..., description="List of raw audit log events")
-    window_hours: int = Field(1, description="Aggregation window size in hours (typically 1 or 24)")
+    events: List[Any] = Field(..., max_length=10000, description="List of raw audit log events (max 10,000)")
+    window_hours: int = Field(1, description="Aggregation window size in hours (strictly 1 or 24)")
     user_id: Optional[str] = Field(None, description="Optional user filter")
+
+    @field_validator("window_hours")
+    @classmethod
+    def validate_window_hours(cls, v: int) -> int:
+        if v not in (1, 24):
+            raise ValueError(f"window_hours must be strictly 1 or 24, got {v}")
+        return v
 
 
 class ExtractFeaturesResponse(BaseModel):

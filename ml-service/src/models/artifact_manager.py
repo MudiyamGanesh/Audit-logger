@@ -1,6 +1,7 @@
 """Model artifact persistence, validation, and versioned artifact loading."""
 
 import json
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 import joblib
@@ -9,8 +10,10 @@ from ..config import settings
 from ..schemas.features import FEATURE_NAMES, FEATURE_DIM
 from .isolation_forest import IsolationForestModel
 from .calibration import ScoreCalibrator
-from ..core.exceptions import ModelNotFoundError, IncompatibleModelError
+from ..core.exceptions import ModelNotFoundError, IncompatibleModelError, InvalidInputError
 from ..core.logging import logger
+
+VERSION_PATTERN = re.compile(r"^[a-zA-Z0-9_\-\.]{1,64}$")
 
 
 class ModelArtifactManager:
@@ -19,8 +22,28 @@ class ModelArtifactManager:
     _active_model: Optional[IsolationForestModel] = None
 
     def __init__(self, artifact_dir: Optional[Path] = None):
-        self.artifact_dir = Path(artifact_dir or settings.artifact_dir)
+        self.artifact_dir = Path(artifact_dir or settings.artifact_dir).resolve()
         self.artifact_dir.mkdir(parents=True, exist_ok=True)
+
+    @staticmethod
+    def validate_version_identifier(version: str) -> None:
+        """Enforce strict format and anti-path-traversal rules on version strings."""
+        if not version or not isinstance(version, str):
+            raise InvalidInputError("Model version identifier must be a non-empty string")
+        if not VERSION_PATTERN.match(version) or ".." in version or "/" in version or "\\" in version:
+            raise InvalidInputError(
+                f"Invalid model version identifier '{version}'. Must match ^[a-zA-Z0-9_\\-\\.]{{1,64}}$ without directory traversal."
+            )
+
+    def resolve_safe_version_dir(self, version: str) -> Path:
+        """Resolve artifact directory path and verify containment within artifact_dir."""
+        self.validate_version_identifier(version)
+        target_dir = (self.artifact_dir / version).resolve()
+        try:
+            target_dir.relative_to(self.artifact_dir)
+        except ValueError:
+            raise InvalidInputError(f"Path traversal detected: version '{version}' escapes artifact directory")
+        return target_dir
 
     def save_model(
         self,
@@ -32,7 +55,7 @@ class ModelArtifactManager:
             raise ValueError("Cannot persist an untrained model")
 
         ver = version or model_wrapper.model_version
-        version_dir = self.artifact_dir / ver
+        version_dir = self.resolve_safe_version_dir(ver)
         version_dir.mkdir(parents=True, exist_ok=True)
 
         model_path = version_dir / "model.joblib"
@@ -84,7 +107,7 @@ class ModelArtifactManager:
         if not ver:
             raise ModelNotFoundError("No active model version configured or found in storage")
 
-        version_dir = self.artifact_dir / ver
+        version_dir = self.resolve_safe_version_dir(ver)
         model_path = version_dir / "model.joblib"
         metadata_path = version_dir / "metadata.json"
 
@@ -148,8 +171,11 @@ class ModelArtifactManager:
             except Exception as e:
                 logger.warning(f"Failed to read active model pointer: {e}")
 
-        # Fallback: scan for any directory in artifact_dir
-        dirs = [d.name for d in self.artifact_dir.iterdir() if d.is_dir() and (d / "model.joblib").exists()]
+        # Fallback: scan for any directory in artifact_dir matching safe version pattern
+        dirs = [
+            d.name for d in self.artifact_dir.iterdir()
+            if d.is_dir() and VERSION_PATTERN.match(d.name) and (d / "model.joblib").exists()
+        ]
         return sorted(dirs)[-1] if dirs else None
 
     @classmethod
@@ -166,7 +192,7 @@ class ModelArtifactManager:
         """List all available models in the artifact store."""
         models = []
         for d in self.artifact_dir.iterdir():
-            if d.is_dir() and (d / "metadata.json").exists():
+            if d.is_dir() and VERSION_PATTERN.match(d.name) and (d / "metadata.json").exists():
                 try:
                     with open(d / "metadata.json", "r", encoding="utf-8") as f:
                         meta = json.load(f)

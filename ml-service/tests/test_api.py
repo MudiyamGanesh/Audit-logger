@@ -46,6 +46,128 @@ def test_auth_enforcement_on_protected_endpoints(test_client):
     assert res.status_code == 401
 
 
+def test_auth_missing_empty_invalid_credentials(test_client, monkeypatch):
+    """Ensure missing, empty, invalid, and unconfigured credentials fail securely."""
+    # Empty string
+    res = test_client.post(
+        "/api/v1/features/extract",
+        headers={"X-Internal-Service-Key": ""},
+        json={"events": []}
+    )
+    assert res.status_code == 401
+
+    # Invalid entropy / mismatch
+    res = test_client.post(
+        "/api/v1/features/extract",
+        headers={"X-Internal-Service-Key": "too-short"},
+        json={"events": []}
+    )
+    assert res.status_code == 401
+
+    # Server unconfigured secret (fail closed)
+    from src.config import settings
+    monkeypatch.setattr(settings, "ml_service_secret", None)
+    res = test_client.post(
+        "/api/v1/features/extract",
+        headers={"X-Internal-Service-Key": "some-random-key-attempting-access-32chars"},
+        json={"events": []}
+    )
+    assert res.status_code == 401
+    assert "unavailable" in res.json()["error"]["message"].lower() or "unconfigured" in res.json()["error"]["message"].lower()
+
+
+def test_model_version_path_traversal_rejection(test_client, auth_headers):
+    """API must reject path traversal sequences in model_version (F4S1-04)."""
+    res = test_client.post(
+        "/api/v1/models/train",
+        headers=auth_headers,
+        json={
+            "features": [],
+            "model_version": "../../etc/shadow"
+        }
+    )
+    assert res.status_code == 422
+
+    res2 = test_client.post(
+        "/api/v1/models/predict",
+        headers=auth_headers,
+        json={
+            "features": [],
+            "model_version": "subdir/../../escaped"
+        }
+    )
+    assert res2.status_code == 422
+
+
+def test_validation_error_sanitization(test_client, auth_headers):
+    """Validation handler must strip raw input to prevent sensitive data leakage (F4S1-10)."""
+    sensitive_payload = {
+        "events": "NOT_A_LIST",
+        "super_secret_field": "CONFIDENTIAL_PII_12345"
+    }
+    res = test_client.post(
+        "/api/v1/features/extract",
+        headers=auth_headers,
+        json=sensitive_payload
+    )
+    assert res.status_code == 422
+    data = res.json()
+    assert data["status"] == "error"
+    assert data["error"]["code"] == "VALIDATION_ERROR"
+    # Ensure raw input is stripped
+    res_text = res.text
+    assert "CONFIDENTIAL_PII_12345" not in res_text
+    for detail in data["error"]["details"]:
+        assert "input" not in detail
+
+
+def test_window_hours_validation(test_client, auth_headers):
+    """window_hours must be strictly 1 or 24 (F4S1-08)."""
+    # Invalid window_hours: 5
+    res = test_client.post(
+        "/api/v1/features/extract",
+        headers=auth_headers,
+        json={"events": [], "window_hours": 5}
+    )
+    assert res.status_code == 422
+
+    # Valid window_hours: 1
+    res = test_client.post(
+        "/api/v1/features/extract",
+        headers=auth_headers,
+        json={"events": [], "window_hours": 1}
+    )
+    assert res.status_code == 200
+
+    # Valid window_hours: 24
+    res = test_client.post(
+        "/api/v1/features/extract",
+        headers=auth_headers,
+        json={"events": [], "window_hours": 24}
+    )
+    assert res.status_code == 200
+
+
+def test_training_concurrency_lock(test_client, auth_headers):
+    """Concurrent training calls must be rejected with 429 (F4S1-05)."""
+    from src.api import train
+    assert not train._TRAINING_LOCK.locked()
+
+    # Simulate active training lock
+    import asyncio
+    asyncio.run(train._TRAINING_LOCK.acquire())
+    try:
+        res = test_client.post(
+            "/api/v1/models/train",
+            headers=auth_headers,
+            json={"features": []}
+        )
+        assert res.status_code == 429
+        assert res.json()["error"]["code"] == "CONCURRENT_TRAINING_CONFLICT"
+    finally:
+        train._TRAINING_LOCK.release()
+
+
 def test_feature_extraction_endpoint(test_client, auth_headers):
     """POST /api/v1/features/extract extracts valid 12D vectors from audit events."""
     gen = SyntheticAuditGenerator(seed=42)
