@@ -1,9 +1,12 @@
 """Configuration settings for ML Anomaly Detection Service."""
 
 from pathlib import Path
-from typing import Optional, Set
+from typing import ClassVar, Optional, Set
+from dotenv import load_dotenv
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+load_dotenv()
 
 
 class Settings(BaseSettings):
@@ -16,7 +19,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     # Known insecure defaults rejected in all environments
-    KNOWN_INSECURE_SECRETS: Set[str] = {
+    KNOWN_INSECURE_SECRETS: ClassVar[Set[str]] = {
         "development-internal-ml-secret-key-32chars",
         "secret",
         "changeme",

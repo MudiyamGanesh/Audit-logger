@@ -17,7 +17,7 @@ Phase 4 Stage 1 implements and validates an independent Python-based Machine Lea
 - **Feature Engineering & Synthetic Data (WP-4.2):** Full implementation of the approved 12-dimensional behavioral feature vector, sliding temporal window aggregator (supporting strictly 1-hour and 24-hour windows), and a deterministic 8-scenario synthetic audit event generator.
 - **Isolation Forest & Defensible Hybrid Scoring (WP-4.3):** scikit-learn Isolation Forest model wrapper, stable sigmoid score calibration (anchored to training baseline distribution with zero per-batch min-max dependency), context-aware security mutation risk signal for concentrated administrative bursts, model artifact manager with path traversal defense and schema versioning guards, and comprehensive REST API endpoints.
 
-All **32 automated unit and integration tests** pass with 0 errors. A reproducible validation-based threshold selection procedure genuinely selected and froze an operating alert threshold of **0.70**. Evaluation on an independent, fresh test set (seed 1337) demonstrated **100.00% recall** across all 7 attack scenarios (including 10/10 detection on privilege abuse), **97.22% precision**, **98.59% F1-score**, and **99.09% accuracy**, with zero false alerts on routine administrative tasks. All findings from `PHASE_4_STAGE_1_CODE_REVIEW_CODEX.md` and subsequent review blockers have been fully resolved.
+All **34 automated unit and integration test functions** pass with 0 errors (see the final acceptance report for the executed result). A reproducible validation-based threshold selection procedure selected and froze an operating alert threshold of **0.70**. Evaluation on an independent synthetic test set (seed 1337) demonstrated **100.00% recall** across all 7 generated attack scenarios (including 10/10 detection on generated privilege-abuse windows), **97.22% precision**, **98.59% F1-score**, and **99.09% accuracy**. Four fixed synthetic benign administrative patterns produced zero alerts; this is not a universal false-positive guarantee. These synthetic results do not establish real-world operational performance. The deterministic security-risk signal indicates concentrated administrative activity and does not establish malicious intent.
 
 ---
 
@@ -61,10 +61,10 @@ ml-service/
 │   └── main.py                  # FastAPI application entry point
 ├── tests/
 │   ├── conftest.py              # Shared fixtures & isolated artifact dir
-│   ├── test_features.py         # 12D vector & windowing unit tests (6 tests)
-│   ├── test_synthetic.py        # Synthetic generator unit tests (3 tests)
-│   ├── test_model.py            # Model training, reload, & calibration tests (5 tests)
-│   └── test_api.py              # FastAPI endpoint integration tests (5 tests)
+│   ├── test_features.py         # 12D vector & windowing tests (10 test functions)
+│   ├── test_synthetic.py        # Synthetic generator unit tests (3 test functions)
+│   ├── test_model.py            # Model training, reload, & calibration tests (7 test functions)
+│   └── test_api.py              # FastAPI endpoint tests (14 test functions)
 ├── evaluation/
 │   ├── run_evaluation.py        # Evaluation benchmark script
 │   └── evaluation_results.json  # Raw evaluation metrics output
@@ -133,7 +133,7 @@ Implemented in `src/data/synthetic_generator.py` to overcome the staging databas
   Solves the under-scoring of low-volume privilege abuse where normal baseline has zero security mutation variance:
   $$\text{security\_risk\_signal} = \begin{cases} 0.0 & \text{if } f_5 \le 2 \\ \min\left(0.25, \; (f_5 - 2) \times 0.025 \times \left(0.5 + 0.5 \times \frac{f_5}{f_0}\right)\right) & \text{if } f_5 \ge 3 \end{cases}$$
   $$\text{anomaly\_score} = \min(1.0, \; \text{calibrated\_base\_score} + \text{security\_risk\_signal})$$
-  - Routine administration (1–2 mutations with normal document work) receives **0.0 boost**, preventing false alerts.
+  - The formula adds **0.0 boost** for one or two security mutations. Four fixed benign patterns were evaluated separately; their scores do not guarantee the same outcome for all administrative activity.
   - Concentrated security bursts ($f_5 \ge 3$ with high concentration) receive a graduated risk boost that lifts them into the HIGH alert tier ($\ge 0.70$).
 - **Severity Classification:**
   - $\text{anomaly\_score} \ge 0.85$: **`CRITICAL`**
@@ -171,9 +171,10 @@ Implemented in `src/data/synthetic_generator.py` to overcome the staging databas
 2. **Mutual Internal Authentication (Remediated F4S1-01):** All operational endpoints require `X-Internal-Service-Key` validated via `hmac.compare_digest`. Service fails closed if the secret is unconfigured or has insufficient entropy.
 3. **Artifact Store Containment (Remediated F4S1-04):** Version identifiers are validated against `^[a-zA-Z0-9_\-\.]{1,64}$` and path resolution verifies containment within `artifact_dir` via `Path.relative_to()`.
 4. **Concurrency & Resource Protection (Remediated F4S1-05):** Single-flight training lock rejects concurrent training attempts with HTTP 429. CPU-intensive fitting is offloaded to worker threads via `asyncio.to_thread()`, and scikit-learn core usage is bounded (`n_jobs=1`).
-5. **Data Privacy (Remediated F4S1-10):** Validation exception handlers strip raw `input` fields to eliminate sensitive data or credential leakage in error responses.
-6. **Database Isolation:** The service operates 100% in-memory with supplied data. Zero queries were executed against production or staging Supabase databases.
-7. **Immutability Protection:** No audit log deletion, update, or schema modification can be triggered from this service.
+5. **Request Size (Remediated F4S1-05):** ASGI middleware counts streamed request bytes before routing, caps buffering at 10 MB, and returns HTTP 413 on the first byte over the limit, whether or not `Content-Length` is present.
+6. **Data Privacy (Remediated F4S1-10):** Validation exception handlers strip raw `input` fields to reduce sensitive-data leakage in error responses.
+7. **Database Isolation:** The service operates 100% in-memory with supplied data. Zero queries were executed against production or staging Supabase databases.
+8. **Immutability Protection:** No audit log deletion, update, or schema modification can be triggered from this service.
 
 ---
 
@@ -187,47 +188,9 @@ python -m pytest tests -v
 
 ### Test Results:
 ```text
-============================= test session starts =============================
-platform win32 -- Python 3.14.2, pytest-9.1.1, pluggy-1.6.0
-rootdir: E:\wrkspc\Audit-logger\ml-service
-configfile: pyproject.toml
-plugins: anyio-4.12.1, langsmith-0.8.5, asyncio-1.4.0
-collected 32 items
+Current test-function counts by module: `test_api.py` 14, `test_features.py` 10, `test_model.py` 7, and `test_synthetic.py` 3 (34 total).
 
-tests/test_api.py::test_health_endpoint PASSED                           [  3%]
-tests/test_api.py::test_readiness_endpoint PASSED                        [  6%]
-tests/test_api.py::test_auth_enforcement_on_protected_endpoints PASSED   [  9%]
-tests/test_api.py::test_auth_missing_empty_invalid_credentials PASSED    [ 12%]
-tests/test_api.py::test_model_version_path_traversal_rejection PASSED    [ 15%]
-tests/test_api.py::test_validation_error_sanitization PASSED             [ 18%]
-tests/test_api.py::test_window_hours_validation PASSED                   [ 21%]
-tests/test_api.py::test_training_concurrency_lock PASSED                 [ 25%]
-tests/test_api.py::test_payload_too_large_rejection PASSED               [ 28%]
-tests/test_api.py::test_production_startup_secret_fail_closed PASSED     [ 31%]
-tests/test_api.py::test_feature_extraction_endpoint PASSED               [ 34%]
-tests/test_api.py::test_end_to_end_train_and_predict_flow PASSED         [ 37%]
-tests/test_features.py::test_feature_dimensions_and_names PASSED         [ 40%]
-tests/test_features.py::test_empty_events_vectorization PASSED           [ 43%]
-tests/test_features.py::test_deterministic_vectorization PASSED          [ 46%]
-tests/test_features.py::test_multi_hour_window_aggregation PASSED        [ 50%]
-tests/test_features.py::test_division_by_zero_protection PASSED          [ 53%]
-tests/test_features.py::test_security_mutation_and_failed_auth_features PASSED [ 56%]
-tests/test_features.py::test_mixed_naive_and_timezone_aware_sorting PASSED [ 59%]
-tests/test_features.py::test_missing_ip_and_entity_cardinality_returns_zero PASSED [ 62%]
-tests/test_features.py::test_invalid_window_hours_raises_value_error PASSED [ 65%]
-tests/test_features.py::test_revoke_invitation_action_mapping_and_security_mutation PASSED [ 68%]
-tests/test_model.py::test_model_training_and_inference PASSED            [ 71%]
-tests/test_model.py::test_score_calibration_stability_across_batches PASSED [ 75%]
-tests/test_model.py::test_artifact_save_and_reload PASSED                [ 78%]
-tests/test_model.py::test_invalid_input_matrix_rejected PASSED           [ 81%]
-tests/test_model.py::test_incompatible_feature_schema_rejection PASSED   [ 84%]
-tests/test_model.py::test_artifact_path_traversal_defense PASSED         [ 87%]
-tests/test_model.py::test_privilege_abuse_detection_and_benign_administrative_resistance PASSED [ 90%]
-tests/test_synthetic.py::test_reproducible_generation PASSED             [ 93%]
-tests/test_synthetic.py::test_all_supported_anomaly_scenarios PASSED     [ 96%]
-tests/test_synthetic.py::test_dataset_train_val_test_splits_isolation PASSED [100%]
-
-============================= 32 passed in 6.02s ==============================
+Final requested run: `python -m pytest tests -v` from `ml-service/` — **34 passed, 0 failed, in 4.73 seconds**. Pytest emitted one cache-directory warning (`WinError 183`) after all tests passed. The three new API tests exercised the ASGI application: declared oversized Content-Length rejection before handler entry; chunked over-limit rejection without Content-Length before handler entry; and a within-limit streamed request reaching the handler with its body intact.
 ```
 
 ---

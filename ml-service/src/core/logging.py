@@ -3,8 +3,20 @@
 import logging
 import sys
 import json
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from typing import Any, Dict
+
+correlation_id_var: ContextVar[str | None] = ContextVar("correlation_id", default=None)
+
+
+class CorrelationIdFilter(logging.Filter):
+    """Attach the active HTTP request correlation ID to each log record."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if not hasattr(record, "correlation_id") or not record.correlation_id:
+            record.correlation_id = correlation_id_var.get() or "-"
+        return True
 
 
 class JSONFormatter(logging.Formatter):
@@ -32,16 +44,19 @@ def setup_logging(level_name: str = "INFO", json_logs: bool = False) -> logging.
     level = getattr(logging, level_name.upper(), logging.INFO)
     logger = logging.getLogger("audit_logger_ml")
     logger.setLevel(level)
+    if not any(isinstance(item, CorrelationIdFilter) for item in logger.filters):
+        logger.addFilter(CorrelationIdFilter())
 
     # Avoid adding duplicate handlers on reload
     if not logger.handlers:
         handler = logging.StreamHandler(sys.stdout)
         handler.setLevel(level)
+        handler.addFilter(CorrelationIdFilter())
         if json_logs:
             handler.setFormatter(JSONFormatter())
         else:
             formatter = logging.Formatter(
-                fmt="%(asctime)s [%(levelname)s] [%(name)s] %(message)s",
+                fmt="%(asctime)s [%(levelname)s] [%(name)s] [correlation_id=%(correlation_id)s] %(message)s",
                 datefmt="%Y-%m-%d %H:%M:%S"
             )
             handler.setFormatter(formatter)

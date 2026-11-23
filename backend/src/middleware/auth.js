@@ -123,7 +123,12 @@ function requireActiveUser(req, res, next) {
   }
 
   if (status === 'INVITED') {
-    return next(new ForbiddenError('Account invitation pending activation. Please complete account activation.', { status }));
+    return next(new ForbiddenError('Account invitation pending activation. Please complete account activation.', {
+      status,
+      role: req.user.role,
+      email: req.user.email,
+      displayName: req.user.displayName
+    }));
   }
 
   if (status === 'SUSPENDED') {

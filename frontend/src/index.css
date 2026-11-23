@@ -1,41 +1,106 @@
-/* Custom Scrollbar & Animations */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+/* IBM Plex Sans Weights */
+@import '@fontsource/ibm-plex-sans/300.css';
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-sans/700.css';
+
+/* IBM Plex Mono Weights */
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource/ibm-plex-mono/600.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-bg-canvas: #F3F6FA;
+    --color-bg-surface-1: #FFFFFF;
+    --color-bg-surface-2: #EAF0F7;
+    --color-bg-surface-3: #DFE7F1;
+    --color-border: #D5DEEA;
+    --color-text-primary: #0B1220;
+    --color-text-secondary: #40516A;
+    --color-text-muted: #65758B;
+    --color-accent: #4F7CFE;
+    --color-accent-hover: #315FE0;
+    --color-accent-subtle: rgba(79, 124, 254, 0.10);
+  }
+
+  .dark {
+    --color-bg-canvas: #0B1220;
+    --color-bg-surface-1: #111B2B;
+    --color-bg-surface-2: #172337;
+    --color-bg-surface-3: #202E43;
+    --color-border: #2B3A50;
+    --color-text-primary: #F3F6FA;
+    --color-text-secondary: #B7C2D2;
+    --color-text-muted: #8492A6;
+    --color-accent: #4F7CFE;
+    --color-accent-hover: #6B90FF;
+    --color-accent-subtle: rgba(79, 124, 254, 0.14);
+  }
+
+  body {
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text-primary);
+    font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  code, pre, .font-mono {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  }
 }
 
-::-webkit-scrollbar-track {
-  background: #0f172a;
-}
+@layer utilities {
+  /* Subtle glassmorphism panels */
+  .glass-panel-dark {
+    background-color: rgba(17, 27, 43, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-color: rgba(43, 58, 80, 0.7);
+  }
 
-::-webkit-scrollbar-thumb {
-  background: #334155;
-  border-radius: 4px;
-}
+  .glass-panel-light {
+    background-color: rgba(255, 255, 255, 0.90);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-color: rgba(213, 222, 234, 0.8);
+  }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #475569;
-}
+  /* Focus ring utility */
+  .focus-ring {
+    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2;
+  }
 
-/* Glassmorphism card utilities */
-.glass-panel {
-  background: rgba(15, 23, 42, 0.75);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.glass-card {
-  background: rgba(30, 41, 59, 0.5);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-/* Smooth modal backdrop fade */
-@keyframes fadeIn {
-  from { opacity: 0; transform: scale(0.98); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-.animate-fade-in {
-  animation: fadeIn 0.15s ease-out forwards;
+  /* Custom scrollbar matching enterprise look */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .dark ::-webkit-scrollbar-thumb {
+    background: #2B3A50;
+    border-radius: 3px;
+  }
+  .dark ::-webkit-scrollbar-thumb:hover {
+    background: #4F7CFE;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #D5DEEA;
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #4F7CFE;
+  }
 }

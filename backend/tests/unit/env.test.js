@@ -60,4 +60,18 @@ describe('Config: Environment Validation', () => {
       validateEnv(prodEnvMissingKeys);
     }).toThrow(/SUPABASE_URL is mandatory in production/);
   });
+
+  it('requires a valid internal ML URL and strong non-default secret in production', () => {
+    const validProd = {
+      ...baseValidEnv,
+      NODE_ENV: 'production',
+      CORS_ORIGIN: 'https://app.example.com',
+      ML_SERVICE_URL: 'https://ml.internal.example',
+      ML_SERVICE_SECRET: 'r4ndom-long-internal-secret-material-2026'
+    };
+    expect(validateEnv(validProd).ML_SERVICE_URL).toBe('https://ml.internal.example');
+    expect(() => validateEnv({ ...validProd, ML_SERVICE_SECRET: 'development-internal-ml-secret-key-32chars' })).toThrow(/known insecure value/);
+    expect(() => validateEnv({ ...validProd, ML_SERVICE_SECRET: '' })).toThrow(/at least 32 characters/);
+    expect(() => validateEnv({ ...validProd, ML_SERVICE_URL: '' })).toThrow(/ML_SERVICE_URL is mandatory/);
+  });
 });

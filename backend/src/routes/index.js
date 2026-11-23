@@ -12,12 +12,22 @@ const healthRoutes = require('./health');
 const authRoutes = require('./auth');
 const documentRoutes = require('./documents');
 const auditLogRoutes = require('./auditLogs');
+const mlProcessingRoutes = require('./mlProcessing');
+const anomalyRoutes = require('./anomalies');
+const agentRoutes = require('./agent');
+const incidentRoutes = require('./incidents');
+const dashboardRoutes = require('./dashboard');
 
 // Mount active sub-routers
 router.use('/health', healthRoutes);
 router.use('/auth', authRoutes);
 router.use('/documents', documentRoutes);
 router.use('/audit-logs', auditLogRoutes);
+router.use('/ml', mlProcessingRoutes);
+router.use('/anomalies', anomalyRoutes);
+router.use('/agent', agentRoutes);
+router.use('/incidents', incidentRoutes);
+router.use('/dashboard', dashboardRoutes);
 
 // Informational root catalog endpoint for /api/v1
 router.get('/', (req, res) => {
@@ -50,6 +60,27 @@ router.get('/', (req, res) => {
       },
       auditLogs: {
         list: 'GET /api/v1/audit-logs'
+      },
+      ml: {
+        processBatch: 'POST /api/v1/ml/process-batch'
+      },
+      anomalies: {
+        list: 'GET /api/v1/anomalies'
+      },
+      incidents: {
+        list: 'GET /api/v1/incidents',
+        create: 'POST /api/v1/incidents',
+        get: 'GET /api/v1/incidents/:id',
+        investigate: 'POST /api/v1/incidents/:id/investigate',
+        escalateFromAnomaly: 'POST /api/v1/incidents/from-anomaly/:anomalyId',
+        updateStatus: 'PATCH /api/v1/incidents/:id/status',
+        evidence: 'GET /api/v1/incidents/:id/evidence',
+        reports: 'GET /api/v1/incidents/:id/reports',
+        investigations: 'GET /api/v1/incidents/:id/investigations'
+      },
+      dashboard: {
+        summary: 'GET /api/v1/dashboard/summary',
+        activity: 'GET /api/v1/dashboard/activity'
       }
     }
   });

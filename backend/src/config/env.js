@@ -15,9 +15,13 @@ const envSchema = z.object({
   SUPABASE_URL: z.string().url('SUPABASE_URL must be a valid URL').or(z.literal('')).default(''),
   SUPABASE_ANON_KEY: z.string().default(''),
   SUPABASE_SERVICE_ROLE_KEY: z.string().default(''),
+  ML_SERVICE_URL: z.string().url('ML_SERVICE_URL must be a valid URL').or(z.literal('')).default(''),
+  ML_SERVICE_SECRET: z.string().default(''),
+  ML_SERVICE_TIMEOUT_MS: z.coerce.number().int().positive().max(120000).default(15000),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000), // 15 mins
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
-  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info')
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  GROQ_API_KEY: z.string().default('')
 }).superRefine((data, ctx) => {
   // In production, Supabase credentials are strictly required
   if (data.NODE_ENV === 'production') {
@@ -41,6 +45,15 @@ const envSchema = z.object({
         path: ['SUPABASE_SERVICE_ROLE_KEY'],
         message: 'SUPABASE_SERVICE_ROLE_KEY is mandatory in production'
       });
+    }
+    if (!data.ML_SERVICE_URL || data.ML_SERVICE_URL.trim() === '') {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['ML_SERVICE_URL'], message: 'ML_SERVICE_URL is mandatory in production' });
+    }
+    if (data.ML_SERVICE_SECRET.trim().length < 32) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['ML_SERVICE_SECRET'], message: 'ML_SERVICE_SECRET must contain at least 32 characters in production' });
+    }
+    if (['development-internal-ml-secret-key-32chars', 'secret', 'changeme', 'password', 'admin', '12345678', 'default'].includes(data.ML_SERVICE_SECRET.trim().toLowerCase())) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['ML_SERVICE_SECRET'], message: 'ML_SERVICE_SECRET must not use a known insecure value' });
     }
   }
 });
@@ -84,6 +97,9 @@ try {
       SUPABASE_URL: 'http://localhost:54321',
       SUPABASE_ANON_KEY: 'test-anon-key',
       SUPABASE_SERVICE_ROLE_KEY: 'test-service-role-key',
+      ML_SERVICE_URL: 'http://127.0.0.1:8000',
+      ML_SERVICE_SECRET: 'test-only-internal-ml-secret-key-32chars',
+      ML_SERVICE_TIMEOUT_MS: 15000,
       RATE_LIMIT_WINDOW_MS: 900000,
       RATE_LIMIT_MAX: 100,
       LOG_LEVEL: 'error'

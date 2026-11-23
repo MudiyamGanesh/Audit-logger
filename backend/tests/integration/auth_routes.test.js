@@ -4,6 +4,8 @@ const { setMockUserResolver } = require('../../src/middleware/auth');
 const {
   setTestUserState,
   clearTestUserStates,
+  setTestUserRole,
+  clearTestUserRoles,
   getTestEmittedAuditEvents,
   clearTestEmittedAuditEvents,
   setTestFailureInjector
@@ -57,6 +59,7 @@ describe('Routes: Authentication & Account Lifecycle Integration (/api/v1/auth)'
 
   beforeEach(() => {
     clearTestUserStates();
+    clearTestUserRoles();
     clearTestEmittedAuditEvents();
     setTestFailureInjector(null);
     setMockUserResolver(async (token) => mockUsers[token] || null);
@@ -107,6 +110,29 @@ describe('Routes: Authentication & Account Lifecycle Integration (/api/v1/auth)'
       expect(res.body.success).toBe(false);
       expect(res.body.error.code).toBe('FORBIDDEN');
       expect(res.body.error.message).toMatch(/Account is suspended/);
+    });
+  });
+
+  describe('PATCH /api/v1/auth/me - Self Profile Display Name Update', () => {
+    it('updates display name for active user and returns 200', async () => {
+      const res = await request(app)
+        .patch('/api/v1/auth/me')
+        .set('Authorization', 'Bearer user-token')
+        .send({ displayName: 'Ram' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.user.displayName).toBe('Ram');
+    });
+
+    it('rejects empty or missing display name with 400', async () => {
+      const res = await request(app)
+        .patch('/api/v1/auth/me')
+        .set('Authorization', 'Bearer user-token')
+        .send({ displayName: '   ' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
     });
   });
 
@@ -206,6 +232,96 @@ describe('Routes: Authentication & Account Lifecycle Integration (/api/v1/auth)'
       expect(res2.status).toBe(201);
       expect(res2.body.invitation.role).toBe('AUDITOR');
       setTestFailureInjector(null);
+    });
+  });
+
+  describe('POST /api/v1/auth/invite/resend (Admin Invitation Resend)', () => {
+    it('successfully resends invitation for pending INVITED user', async () => {
+      setTestUserState(invitedUserId, 'INVITED');
+      const res = await request(app)
+        .post('/api/v1/auth/invite/resend')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ userId: invitedUserId });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.message).toMatch(/successfully resent/i);
+      expect(res.body.invitation.status).toBe('INVITED');
+
+      const events = getTestEmittedAuditEvents();
+      const resendEvent = events.find(e => e.action === 'INVITE' && e.metadata?.is_resend === true);
+      expect(resendEvent).toBeDefined();
+    });
+
+    it('rejects resend attempt if target account is already ACTIVE', async () => {
+      setTestUserState(invitedUserId, 'ACTIVE');
+      const res = await request(app)
+        .post('/api/v1/auth/invite/resend')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ userId: invitedUserId });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toMatch(/already active/i);
+    });
+
+    it('rejects resend attempt if target account is SUSPENDED', async () => {
+      setTestUserState(invitedUserId, 'SUSPENDED');
+      const res = await request(app)
+        .post('/api/v1/auth/invite/resend')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ userId: invitedUserId });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toMatch(/suspended account/i);
+    });
+
+    it('rejects non-admin from calling resend with 403', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/invite/resend')
+        .set('Authorization', 'Bearer user-token')
+        .send({ userId: invitedUserId });
+
+      expect(res.status).toBe(403);
+    });
+  });
+
+  describe('POST /api/v1/auth/invite/revoke (Admin Invitation Revocation)', () => {
+    it('successfully revokes pending invitation and transitions to DEACTIVATED', async () => {
+      setTestUserState(invitedUserId, 'INVITED');
+      const res = await request(app)
+        .post('/api/v1/auth/invite/revoke')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ userId: invitedUserId, reason: 'Duplicate invite superseded' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.user.status).toBe('DEACTIVATED');
+
+      const events = getTestEmittedAuditEvents();
+      const revokeEvent = events.find(e => e.action === 'REVOKE_INVITATION');
+      expect(revokeEvent).toBeDefined();
+      expect(revokeEvent.oldData.status).toBe('INVITED');
+      expect(revokeEvent.newData.status).toBe('DEACTIVATED');
+    });
+
+    it('rejects revoke attempt if user is already ACTIVE', async () => {
+      setTestUserState(invitedUserId, 'ACTIVE');
+      const res = await request(app)
+        .post('/api/v1/auth/invite/revoke')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ userId: invitedUserId });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toMatch(/Only pending invitations can be revoked/i);
+    });
+
+    it('rejects non-admin from revoking invitations with 403', async () => {
+      const res = await request(app)
+        .post('/api/v1/auth/invite/revoke')
+        .set('Authorization', 'Bearer auditor-token')
+        .send({ userId: invitedUserId });
+
+      expect(res.status).toBe(403);
     });
   });
 
@@ -397,6 +513,150 @@ describe('Routes: Authentication & Account Lifecycle Integration (/api/v1/auth)'
       expect(events.some(e => e.action === 'INVITE')).toBe(true);
       expect(events.some(e => e.action === 'SUSPEND')).toBe(true);
       expect(events.some(e => e.action === 'REACTIVATE')).toBe(true);
+    });
+  });
+
+  describe('PATCH /api/v1/auth/users/:userId/role - Admin Role Management', () => {
+    const targetUserId = '33333333-3333-4333-8333-333333333333';
+    const secondAdminId = '88888888-8888-4888-8888-888888888888';
+
+    it('rejects unauthenticated requests with 401', async () => {
+      const res = await request(app)
+        .patch(`/api/v1/auth/users/${targetUserId}/role`)
+        .send({ role: 'AUDITOR' });
+
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+    });
+
+    it('blocks regular USER from altering roles with 403', async () => {
+      const res = await request(app)
+        .patch(`/api/v1/auth/users/${targetUserId}/role`)
+        .set('Authorization', 'Bearer user-token')
+        .send({ role: 'ADMIN' });
+
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+    });
+
+    it('blocks AUDITOR from altering roles with 403', async () => {
+      const res = await request(app)
+        .patch(`/api/v1/auth/users/${targetUserId}/role`)
+        .set('Authorization', 'Bearer auditor-token')
+        .send({ role: 'ADMIN' });
+
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+    });
+
+    it('rejects invalid role with 422 VALIDATION_ERROR', async () => {
+      const res = await request(app)
+        .patch(`/api/v1/auth/users/${targetUserId}/role`)
+        .set('Authorization', 'Bearer admin-token')
+        .send({ role: 'SUPERUSER' });
+
+      expect(res.status).toBe(422);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('allows active ADMIN to promote USER to AUDITOR and records audit event', async () => {
+      setTestUserRole(targetUserId, 'USER');
+      clearTestEmittedAuditEvents();
+
+      const res = await request(app)
+        .patch(`/api/v1/auth/users/${targetUserId}/role`)
+        .set('Authorization', 'Bearer admin-token')
+        .send({ role: 'AUDITOR', reason: 'Promoted to compliance auditor' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.user.role).toBe('AUDITOR');
+
+      const events = getTestEmittedAuditEvents();
+      expect(events.length).toBe(1);
+      expect(events[0].action).toBe('ROLE_CHANGE');
+      expect(events[0].entityType).toBe('profiles');
+      expect(events[0].entityId).toBe(targetUserId);
+      expect(events[0].oldData.role).toBe('USER');
+      expect(events[0].newData.role).toBe('AUDITOR');
+      expect(events[0].metadata.reason).toBe('Promoted to compliance auditor');
+    });
+
+    it('allows active ADMIN to promote USER to ADMIN', async () => {
+      setTestUserRole(targetUserId, 'USER');
+
+      const res = await request(app)
+        .patch(`/api/v1/auth/users/${targetUserId}/role`)
+        .set('Authorization', 'Bearer admin-token')
+        .send({ role: 'ADMIN', reason: 'Promoted to security administrator' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.user.role).toBe('ADMIN');
+    });
+
+    it('allows active ADMIN to demote AUDITOR to USER', async () => {
+      setTestUserRole(targetUserId, 'AUDITOR');
+
+      const res = await request(app)
+        .patch(`/api/v1/auth/users/${targetUserId}/role`)
+        .set('Authorization', 'Bearer admin-token')
+        .send({ role: 'USER' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.user.role).toBe('USER');
+    });
+
+    it('prohibits demoting the last active ADMIN with 400 (Last-Admin Protection)', async () => {
+      // Configure target as the only admin in system
+      setTestUserRole(targetUserId, 'ADMIN');
+      setTestUserState(targetUserId, 'ACTIVE');
+
+      const res = await request(app)
+        .patch(`/api/v1/auth/users/${targetUserId}/role`)
+        .set('Authorization', 'Bearer admin-token')
+        .send({ role: 'USER', reason: 'Demotion attempt of sole administrator' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error.code).toBe('BAD_REQUEST');
+      expect(res.body.error.message).toMatch(/Cannot demote the last active system administrator/);
+    });
+
+    it('allows demoting an ADMIN if another active ADMIN exists', async () => {
+      setTestUserRole(targetUserId, 'ADMIN');
+      setTestUserState(targetUserId, 'ACTIVE');
+
+      // Seed second active admin
+      setTestUserRole(secondAdminId, 'ADMIN');
+      setTestUserState(secondAdminId, 'ACTIVE');
+
+      const res = await request(app)
+        .patch(`/api/v1/auth/users/${targetUserId}/role`)
+        .set('Authorization', 'Bearer admin-token')
+        .send({ role: 'AUDITOR' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.user.role).toBe('AUDITOR');
+    });
+
+    it('supports POST /api/v1/auth/role with userId in request body', async () => {
+      setTestUserRole(targetUserId, 'USER');
+
+      const res = await request(app)
+        .post('/api/v1/auth/role')
+        .set('Authorization', 'Bearer admin-token')
+        .send({ userId: targetUserId, role: 'AUDITOR' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.user.role).toBe('AUDITOR');
     });
   });
 });

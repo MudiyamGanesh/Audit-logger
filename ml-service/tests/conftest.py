@@ -5,7 +5,12 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 import pytest
+from dotenv import load_dotenv
 from fastapi.testclient import TestClient
+
+# Load local environment for live testing if available
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+load_dotenv(Path(__file__).resolve().parent.parent.parent / ".env")
 
 from src.main import create_app
 from src.config import settings

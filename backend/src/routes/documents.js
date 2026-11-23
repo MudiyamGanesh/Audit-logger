@@ -34,10 +34,8 @@ function getAuditLoggingClient(req) {
   if (testAuditClient) {
     return testAuditClient;
   }
-  if (process.env.NODE_ENV === 'test' && (!process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY === 'test-service-role-key')) {
-    if (req.supabase && typeof req.supabase.rpc === 'function') {
-      return req.supabase;
-    }
+  if (process.env.NODE_ENV === 'test' && req.supabase && typeof req.supabase.rpc === 'function') {
+    return req.supabase;
   }
   return getServiceRoleClient();
 }
@@ -373,6 +371,88 @@ router.delete(
         status: 'success',
         message: permanent ? 'Document permanently deleted.' : 'Document soft-deleted successfully.',
         data: result
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+/**
+ * POST /api/v1/documents/:id/restore
+ * Restores a soft-deleted document (restricted to author or administrator)
+ */
+router.post(
+  '/:id/restore',
+  validate({ params: uuidParamSchema }),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const callerId = req.user.id;
+      const isAdmin = req.user.role === 'ADMIN';
+
+      // 1. Fetch document including soft-deleted state
+      const { data: doc, error: fetchError } = await req.supabase
+        .from('documents')
+        .select('id, title, created_by, deleted_at')
+        .eq('id', id)
+        .maybeSingle();
+
+      if (fetchError || !doc) {
+        throw new NotFoundError('Document not found');
+      }
+
+      if (!doc.deleted_at) {
+        throw new BadRequestError('Document is not deleted');
+      }
+
+      // 2. Author or Admin permission check
+      if (doc.created_by !== callerId && !isAdmin) {
+        throw new ForbiddenError('Only the document author or an administrator may restore this document');
+      }
+
+      // 3. Clear soft-deletion timestamps
+      const { data: restoredDoc, error: updateError } = await req.supabase
+        .from('documents')
+        .update({
+          deleted_at: null,
+          deleted_by: null,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', id)
+        .select()
+        .single();
+
+      if (updateError) {
+        logger.error('Failed to restore document in database:', { id, error: updateError.message });
+        throw new InternalServerError('Failed to restore document');
+      }
+
+      // 4. Record audit event
+      const auditClient = getAuditLoggingClient(req);
+      try {
+        await auditClient.rpc('log_audit_event', {
+          p_action: 'RESTORE',
+          p_entity_type: 'documents',
+          p_entity_id: id,
+          p_old_data: { deleted_at: doc.deleted_at },
+          p_new_data: { deleted_at: null },
+          p_metadata: { restored_by: callerId },
+          p_ip_address: req.ip || null,
+          p_user_agent: req.get('user-agent') || null,
+          p_correlation_id: req.id || null,
+          p_actor_id: callerId
+        });
+      } catch (auditErr) {
+        logger.warn('Failed to record audit log for document restoration:', { id, error: auditErr.message });
+      }
+
+      res.json({
+        status: 'success',
+        message: 'Document restored successfully.',
+        data: {
+          document: restoredDoc
+        }
       });
     } catch (error) {
       next(error);

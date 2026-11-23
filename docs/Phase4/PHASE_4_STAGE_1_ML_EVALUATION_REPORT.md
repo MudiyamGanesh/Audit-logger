@@ -20,7 +20,7 @@ This report presents the final, verified evaluation benchmark for the independen
 1. **Defensible Hybrid Detection:** Combines unsupervised Isolation Forest density scoring with a context-aware security mutation risk signal for concentrated administrative bursts, resolving the under-scoring of low-volume privilege abuse.
 2. **Reproducible Validation-Based Threshold Selection:** Operating threshold selection was conducted strictly on validation data using an objective optimization function ($\max F_1$ subject to $\text{Recall} \ge 0.90, \text{FPR} \le 0.05$). Threshold was **frozen at 0.70**.
 3. **Independent Test Set Evaluation:** Evaluated on an independent, fresh synthetic test dataset (seed 1337) with zero test-set feedback or parameter tuning.
-4. **False-Positive Assessment on Benign Administration:** Evaluated against realistic routine administrative tasks (single user invitations, activations, and isolated role updates) to verify that normal operational administration does not trigger security alerts.
+4. **Bounded Synthetic Benign-Pattern Assessment:** Evaluated four fixed synthetic administrative patterns (single invitation, activation, isolated role change, and a two-action workflow). Their results apply only to those patterns and do not guarantee zero false positives for administrative activity generally.
 
 ### Final Benchmark Performance Highlights:
 - **Operating Alert Threshold:** **0.70** (Selected via validation grid search, matching architecture specification).
@@ -29,7 +29,7 @@ This report presents the final, verified evaluation benchmark for the independen
 - **Test Specificity (at 0.70):** **98.67%** (False Positive Rate: **1.33%**; 2 / 150 normal windows flagged).
 - **F1-Score (at 0.70):** **98.59%** | **Overall Accuracy:** **99.09%**.
 - **Privilege-Abuse Detection (at 0.70):** **10 / 10 (100.0%)** (Score range: `0.7270` – `1.0000`, mean: `0.9019`).
-- **Benign Admin Activity False Alerts:** **0 / 4 (0.0%)** (Scores: `0.0592` – `0.1871`, all far below alert threshold).
+- **Four Tested Benign Synthetic Patterns:** **0 / 4** crossed the 0.70 threshold (scores: `0.0592`–`0.1871`). This is not a universal false-positive guarantee.
 
 ---
 
@@ -169,7 +169,7 @@ Actual Anomaly  |   FN:   0    |   TP:  70    |   70
 - **Detected at Frozen Threshold (0.70):** **10 / 10 (100.0%)**
 - **Score Range:** `0.7270` – `1.0000` (Mean: `0.9019`)
 - **Root Cause & Technical Fix:**
-  Isolation Forest decision trees trained on normal data cannot split on zero-variance features ($f_5 = 0$). Incorporating a context-aware security mutation risk signal for concentrated administrative bursts ($f_5 \ge 3$) elevates these critical events into the HIGH tier ($\ge 0.70$) cleanly and proportionally.
+  Isolation Forest decision trees trained on normal data cannot split on zero-variance features ($f_5 = 0$). The hybrid scorer adds a deterministic signal for concentrated administrative mutations ($f_5 \ge 3$), elevating these generated cases into the HIGH tier ($\ge 0.70$). This signal indicates concentrated administrative activity; it does not determine intent or prove malicious behavior.
 
 ### 7.2 Benign Administrative Activity False-Positive Resistance
 To verify that the model does not treat routine administrative work as an attack, representative benign operations were evaluated during normal business hours:
@@ -181,7 +181,7 @@ To verify that the model does not treat routine administrative work as an attack
 | **ISOLATED_ROLE_CHANGE** | 7 | 1 (`ROLE_CHANGE`) | **0.1871** | **NO** (False Alert Prevented) | Routine operator promotion |
 | **TWO_ADMIN_ACTIONS** | 10 | 2 (`INVITE`, `ACTIVATE`) | **0.0951** | **NO** (False Alert Prevented) | Standard administrative workflow |
 
-- **Conclusion:** Benign administrative activity with 1–2 mutations produces anomaly scores $\le 0.1871$, completely eliminating false alerts at the 0.70 operating threshold.
+- **Conclusion:** These four fixed benign synthetic examples with 1–2 mutations scored $\le 0.1871$ and did not cross 0.70. This observation is limited to the listed examples and is not evidence that all benign administration will avoid alerts.
 
 ---
 
@@ -201,5 +201,5 @@ To verify that the model does not treat routine administrative work as an attack
 The final remediated evaluation benchmark confirms:
 1. All 7 attack scenarios achieve **100.0% detection** (0 false negatives) at the validation-selected operating threshold of **0.70**.
 2. Normal false alarms are restrained to **1.33%** (precision: **97.22%**).
-3. The hybrid detection architecture reliably differentiates concentrated attacks from routine administrative operations.
+3. On this synthetic benchmark, the hybrid score separates the generated concentrated-mutation attack windows from the four tested benign administrative patterns. It does not establish malicious intent or guarantee real-world false-positive behavior.
 4. The Phase 4 Stage 1 Machine Learning Service is **fully verified and approved for Stage 1 completion**.
