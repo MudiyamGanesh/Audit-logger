@@ -78,6 +78,21 @@ async function safeRecordAuditEvent(client, params, actionName, logContext = {})
   }
 }
 
+function resolveFrontendUrl() {
+  if (process.env.FRONTEND_URL && process.env.FRONTEND_URL.trim()) {
+    return process.env.FRONTEND_URL.trim().replace(/\/+$/, '');
+  }
+  if (process.env.CORS_ORIGIN) {
+    const origins = process.env.CORS_ORIGIN.split(',').map((s) => s.trim()).filter(Boolean);
+    const prodOrigin = origins.find((o) => !o.includes('localhost'));
+    if (prodOrigin) return prodOrigin.replace(/\/+$/, '');
+    if (origins.length > 0) return origins[0].replace(/\/+$/, '');
+  }
+  return process.env.NODE_ENV === 'production'
+    ? 'https://audit-logger-frontend.vercel.app'
+    : 'http://localhost:3000';
+}
+
 // Schemas for request validation
 // SEC-P2B-002: Restrict invitation roles strictly to USER and AUDITOR.
 // Direct ADMIN provisioning is prohibited through ordinary email invitation endpoints.
@@ -246,7 +261,7 @@ router.post('/invite', requireAuth, requireActiveUser, requireAdmin, validate(in
 
     // 2. Dispatch invitation via Supabase Auth Admin API
     // Finding J: Do NOT send role in user_metadata; role is authoritatively assigned in PostgreSQL
-    const frontendUrl = process.env.CORS_ORIGIN || 'http://localhost:3000';
+    const frontendUrl = resolveFrontendUrl();
     const redirectUrl = `${frontendUrl}/auth/accept-invitation`;
     const { data: inviteData, error: inviteError } = await serviceClient.auth.admin.inviteUserByEmail(normalizedEmail, {
       data: {
@@ -408,7 +423,7 @@ router.post('/invite/resend', requireAuth, requireActiveUser, requireAdmin, vali
       throw new BadRequestError(`Cannot resend invitation for account with status '${profile.status}'`);
     }
 
-    const frontendUrl = process.env.CORS_ORIGIN || 'http://localhost:3000';
+    const frontendUrl = resolveFrontendUrl();
     const redirectUrl = `${frontendUrl}/auth/accept-invitation`;
 
     const { data: inviteData, error: inviteError } = await serviceClient.auth.admin.inviteUserByEmail(profile.email, {
