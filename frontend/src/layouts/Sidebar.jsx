@@ -22,7 +22,7 @@ function AgentNavIcon({ className }) {
 }
 
 export function Sidebar({ className }) {
-  const { user, role } = useAuth();
+  const { role } = useAuth();
   const [isCollapsed, setIsCollapsed] = useState(() => {
     try {
       return localStorage.getItem('audit_logger_sidebar_collapsed') === 'true';
@@ -188,31 +188,6 @@ export function Sidebar({ className }) {
             );
           })}
       </nav>
-
-      {/* User Profile Footer */}
-      <div className="border-t border-light-border dark:border-dark-border p-3 shrink-0">
-        <div
-          className={cn(
-            'flex items-center gap-2.5 rounded-btn',
-            isCollapsed ? 'justify-center p-0' : 'px-1 py-1'
-          )}
-          title={user?.displayName || user?.email || 'Operator'}
-        >
-          <div className="w-8 h-8 rounded-btn bg-dark-accent-subtle flex items-center justify-center text-brand-accent font-mono text-xs font-bold border border-brand-accent/30 shadow-sm shrink-0">
-            {(user?.displayName || user?.email || 'U').trim().charAt(0).toUpperCase()}
-          </div>
-          {!isCollapsed && (
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-light-text-primary dark:text-dark-text-primary leading-tight">
-                {user?.displayName || user?.email?.split('@')[0] || 'Operator'}
-              </p>
-              <p className="truncate text-[10px] text-light-text-muted dark:text-dark-text-muted font-mono leading-tight mt-0.5">
-                {role || 'USER'}
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
     </aside>
   );
 }
