@@ -1,0 +1,59 @@
+services:
+  # 1. Python ML Anomaly Detection & AI Investigation Service
+  - type: web
+    name: audit-logger-ml
+    runtime: python
+    region: oregon
+    plan: free
+    rootDir: ml-service
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m uvicorn src.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: ML_SERVICE_SECRET
+        generateValue: true
+      - key: GROQ_API_KEY
+        sync: false
+
+  # 2. Node.js Express Backend API
+  - type: web
+    name: audit-logger-backend
+    runtime: node
+    region: oregon
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: CORS_ORIGIN
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: ML_SERVICE_URL
+        fromService:
+          name: audit-logger-ml
+          type: web
+          property: hostport
+      - key: ML_SERVICE_SECRET
+        fromService:
+          name: audit-logger-ml
+          type: web
+          envVarKey: ML_SERVICE_SECRET
+      - key: GROQ_API_KEY
+        fromService:
+          name: audit-logger-ml
+          type: web
+          envVarKey: GROQ_API_KEY

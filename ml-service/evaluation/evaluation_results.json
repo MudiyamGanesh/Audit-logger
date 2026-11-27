@@ -1,0 +1,626 @@
+{
+  "methodology": {
+    "validation_split_used_for_selection": true,
+    "selection_criteria": "argmax(F1) subject to Recall >= 0.90 and FPR <= 0.05 on Validation Data",
+    "frozen_operational_threshold": 0.7,
+    "thresholds_evaluated": [
+      0.4,
+      0.55,
+      0.7,
+      0.85
+    ],
+    "dev_seed": 42,
+    "test_seed": 1337,
+    "synthetic_benchmark_note": "Synthetic benchmark metrics evaluate controlled scenario separation under idealized assumptions. Real-world detection performance will exhibit higher variance and baseline noise, requiring ongoing calibration and domain-specific alert tuning."
+  },
+  "validation_selection": {
+    "selected_threshold": 0.7,
+    "selection_criteria": "argmax(F1) subject to Recall >= 0.90 and FPR <= 0.05 on Validation Data",
+    "validation_grid": {
+      "0.40": {
+        "precision": 0.8537,
+        "recall": 1.0,
+        "f1_score": 0.9211,
+        "accuracy": 0.9368,
+        "false_positive_rate": 0.1,
+        "total_samples": 95,
+        "normal_samples": 60,
+        "anomalous_samples": 35
+      },
+      "0.45": {
+        "precision": 0.8974,
+        "recall": 1.0,
+        "f1_score": 0.9459,
+        "accuracy": 0.9579,
+        "false_positive_rate": 0.0667,
+        "total_samples": 95,
+        "normal_samples": 60,
+        "anomalous_samples": 35
+      },
+      "0.50": {
+        "precision": 0.9211,
+        "recall": 1.0,
+        "f1_score": 0.9589,
+        "accuracy": 0.9684,
+        "false_positive_rate": 0.05,
+        "total_samples": 95,
+        "normal_samples": 60,
+        "anomalous_samples": 35
+      },
+      "0.55": {
+        "precision": 0.9211,
+        "recall": 1.0,
+        "f1_score": 0.9589,
+        "accuracy": 0.9684,
+        "false_positive_rate": 0.05,
+        "total_samples": 95,
+        "normal_samples": 60,
+        "anomalous_samples": 35
+      },
+      "0.60": {
+        "precision": 0.9211,
+        "recall": 1.0,
+        "f1_score": 0.9589,
+        "accuracy": 0.9684,
+        "false_positive_rate": 0.05,
+        "total_samples": 95,
+        "normal_samples": 60,
+        "anomalous_samples": 35
+      },
+      "0.65": {
+        "precision": 0.9211,
+        "recall": 1.0,
+        "f1_score": 0.9589,
+        "accuracy": 0.9684,
+        "false_positive_rate": 0.05,
+        "total_samples": 95,
+        "normal_samples": 60,
+        "anomalous_samples": 35
+      },
+      "0.70": {
+        "precision": 0.9722,
+        "recall": 1.0,
+        "f1_score": 0.9859,
+        "accuracy": 0.9895,
+        "false_positive_rate": 0.0167,
+        "total_samples": 95,
+        "normal_samples": 60,
+        "anomalous_samples": 35
+      },
+      "0.75": {
+        "precision": 0.9722,
+        "recall": 1.0,
+        "f1_score": 0.9859,
+        "accuracy": 0.9895,
+        "false_positive_rate": 0.0167,
+        "total_samples": 95,
+        "normal_samples": 60,
+        "anomalous_samples": 35
+      },
+      "0.80": {
+        "precision": 0.9677,
+        "recall": 0.8571,
+        "f1_score": 0.9091,
+        "accuracy": 0.9368,
+        "false_positive_rate": 0.0167,
+        "total_samples": 95,
+        "normal_samples": 60,
+        "anomalous_samples": 35
+      },
+      "0.85": {
+        "precision": 1.0,
+        "recall": 0.8286,
+        "f1_score": 0.9062,
+        "accuracy": 0.9368,
+        "false_positive_rate": 0.0,
+        "total_samples": 95,
+        "normal_samples": 60,
+        "anomalous_samples": 35
+      }
+    },
+    "selected_details": {
+      "threshold": 0.7,
+      "confusion_matrix": {
+        "true_positives": 35,
+        "true_negatives": 59,
+        "false_positives": 1,
+        "false_negatives": 0,
+        "matrix": [
+          [
+            59,
+            1
+          ],
+          [
+            0,
+            35
+          ]
+        ]
+      },
+      "metrics": {
+        "precision": 0.9722,
+        "recall": 1.0,
+        "f1_score": 0.9859,
+        "accuracy": 0.9895,
+        "false_positive_rate": 0.0167,
+        "total_samples": 95,
+        "normal_samples": 60,
+        "anomalous_samples": 35
+      },
+      "per_scenario": {
+        "BULK_CREATION": {
+          "total": 5,
+          "detected": 5,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "FAILED_AUTH": {
+          "total": 5,
+          "detected": 5,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "MASS_DELETION": {
+          "total": 5,
+          "detected": 5,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "NORMAL": {
+          "total": 60,
+          "false_positives": 1,
+          "true_negatives": 59,
+          "false_positive_rate": 0.0167
+        },
+        "OFF_HOURS_TIMING": {
+          "total": 5,
+          "detected": 5,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "PRIVILEGE_ABUSE": {
+          "total": 5,
+          "detected": 5,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "UNUSUAL_ACCESS": {
+          "total": 5,
+          "detected": 5,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "UNUSUAL_MODIFICATION": {
+          "total": 5,
+          "detected": 5,
+          "missed": 0,
+          "detection_rate": 1.0
+        }
+      }
+    }
+  },
+  "test_evaluation": {
+    "threshold_0.40": {
+      "threshold": 0.4,
+      "confusion_matrix": {
+        "true_positives": 70,
+        "true_negatives": 135,
+        "false_positives": 15,
+        "false_negatives": 0,
+        "matrix": [
+          [
+            135,
+            15
+          ],
+          [
+            0,
+            70
+          ]
+        ]
+      },
+      "metrics": {
+        "precision": 0.8235,
+        "recall": 1.0,
+        "f1_score": 0.9032,
+        "accuracy": 0.9318,
+        "false_positive_rate": 0.1,
+        "total_samples": 220,
+        "normal_samples": 150,
+        "anomalous_samples": 70
+      },
+      "per_scenario": {
+        "BULK_CREATION": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "FAILED_AUTH": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "MASS_DELETION": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "NORMAL": {
+          "total": 150,
+          "false_positives": 15,
+          "true_negatives": 135,
+          "false_positive_rate": 0.1
+        },
+        "OFF_HOURS_TIMING": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "PRIVILEGE_ABUSE": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "UNUSUAL_ACCESS": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "UNUSUAL_MODIFICATION": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        }
+      }
+    },
+    "threshold_0.55": {
+      "threshold": 0.55,
+      "confusion_matrix": {
+        "true_positives": 70,
+        "true_negatives": 142,
+        "false_positives": 8,
+        "false_negatives": 0,
+        "matrix": [
+          [
+            142,
+            8
+          ],
+          [
+            0,
+            70
+          ]
+        ]
+      },
+      "metrics": {
+        "precision": 0.8974,
+        "recall": 1.0,
+        "f1_score": 0.9459,
+        "accuracy": 0.9636,
+        "false_positive_rate": 0.0533,
+        "total_samples": 220,
+        "normal_samples": 150,
+        "anomalous_samples": 70
+      },
+      "per_scenario": {
+        "BULK_CREATION": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "FAILED_AUTH": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "MASS_DELETION": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "NORMAL": {
+          "total": 150,
+          "false_positives": 8,
+          "true_negatives": 142,
+          "false_positive_rate": 0.0533
+        },
+        "OFF_HOURS_TIMING": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "PRIVILEGE_ABUSE": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "UNUSUAL_ACCESS": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "UNUSUAL_MODIFICATION": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        }
+      }
+    },
+    "threshold_0.70": {
+      "threshold": 0.7,
+      "confusion_matrix": {
+        "true_positives": 70,
+        "true_negatives": 148,
+        "false_positives": 2,
+        "false_negatives": 0,
+        "matrix": [
+          [
+            148,
+            2
+          ],
+          [
+            0,
+            70
+          ]
+        ]
+      },
+      "metrics": {
+        "precision": 0.9722,
+        "recall": 1.0,
+        "f1_score": 0.9859,
+        "accuracy": 0.9909,
+        "false_positive_rate": 0.0133,
+        "total_samples": 220,
+        "normal_samples": 150,
+        "anomalous_samples": 70
+      },
+      "per_scenario": {
+        "BULK_CREATION": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "FAILED_AUTH": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "MASS_DELETION": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "NORMAL": {
+          "total": 150,
+          "false_positives": 2,
+          "true_negatives": 148,
+          "false_positive_rate": 0.0133
+        },
+        "OFF_HOURS_TIMING": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "PRIVILEGE_ABUSE": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "UNUSUAL_ACCESS": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "UNUSUAL_MODIFICATION": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        }
+      }
+    },
+    "threshold_0.85": {
+      "threshold": 0.85,
+      "confusion_matrix": {
+        "true_positives": 56,
+        "true_negatives": 150,
+        "false_positives": 0,
+        "false_negatives": 14,
+        "matrix": [
+          [
+            150,
+            0
+          ],
+          [
+            14,
+            56
+          ]
+        ]
+      },
+      "metrics": {
+        "precision": 1.0,
+        "recall": 0.8,
+        "f1_score": 0.8889,
+        "accuracy": 0.9364,
+        "false_positive_rate": 0.0,
+        "total_samples": 220,
+        "normal_samples": 150,
+        "anomalous_samples": 70
+      },
+      "per_scenario": {
+        "BULK_CREATION": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "FAILED_AUTH": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "MASS_DELETION": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "NORMAL": {
+          "total": 150,
+          "false_positives": 0,
+          "true_negatives": 150,
+          "false_positive_rate": 0.0
+        },
+        "OFF_HOURS_TIMING": {
+          "total": 10,
+          "detected": 9,
+          "missed": 1,
+          "detection_rate": 0.9
+        },
+        "PRIVILEGE_ABUSE": {
+          "total": 10,
+          "detected": 7,
+          "missed": 3,
+          "detection_rate": 0.7
+        },
+        "UNUSUAL_ACCESS": {
+          "total": 10,
+          "detected": 10,
+          "missed": 0,
+          "detection_rate": 1.0
+        },
+        "UNUSUAL_MODIFICATION": {
+          "total": 10,
+          "detected": 0,
+          "missed": 10,
+          "detection_rate": 0.0
+        }
+      }
+    }
+  },
+  "privilege_abuse_metrics": {
+    "total_windows": 10,
+    "detected_at_operating_threshold": 10,
+    "detection_rate": 1.0,
+    "score_min": 0.727,
+    "score_max": 1.0,
+    "score_mean": 0.9019,
+    "scores": [
+      0.984,
+      1.0,
+      1.0,
+      0.7421,
+      1.0,
+      0.9202,
+      0.9404,
+      0.9573,
+      0.7484,
+      0.727
+    ]
+  },
+  "benign_administrative_evaluation": {
+    "benign_evaluations": [
+      {
+        "scenario": "SINGLE_USER_INVITE",
+        "total_actions": 8,
+        "security_mutations": 1.0,
+        "anomaly_score": 0.174611,
+        "severity": null,
+        "is_anomaly": false,
+        "flagged_at_0.70": false
+      },
+      {
+        "scenario": "ACCOUNT_ACTIVATION",
+        "total_actions": 8,
+        "security_mutations": 1.0,
+        "anomaly_score": 0.059242,
+        "severity": null,
+        "is_anomaly": false,
+        "flagged_at_0.70": false
+      },
+      {
+        "scenario": "ISOLATED_ROLE_CHANGE",
+        "total_actions": 7,
+        "security_mutations": 1.0,
+        "anomaly_score": 0.187064,
+        "severity": null,
+        "is_anomaly": false,
+        "flagged_at_0.70": false
+      },
+      {
+        "scenario": "TWO_ADMIN_ACTIONS",
+        "total_actions": 10,
+        "security_mutations": 2.0,
+        "anomaly_score": 0.095099,
+        "severity": null,
+        "is_anomaly": false,
+        "flagged_at_0.70": false
+      }
+    ],
+    "all_below_high_alert_threshold": true,
+    "summary": "Routine administrative activity (1-2 mutations with normal document work) stays below HIGH alert threshold."
+  },
+  "calibration_params": {
+    "mu": 3.3772897672923463e-17,
+    "sigma": 0.04522581472766865,
+    "threshold_critical": 0.85,
+    "threshold_high": 0.7,
+    "threshold_medium": 0.55,
+    "threshold_low": 0.4,
+    "baseline_stats": {
+      "p01": -0.083572,
+      "p05": 0.0,
+      "p50": 0.121286,
+      "p95": 0.171878,
+      "mean": 0.106893,
+      "std": 0.056532,
+      "samples_count": 400,
+      "feature_means": [
+        11.26,
+        0.201512,
+        0.651972,
+        0.0,
+        0.146516,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        2.8775,
+        3254.45991
+      ],
+      "feature_stds": [
+        4.244102,
+        0.134714,
+        0.161427,
+        0.0,
+        0.113542,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.335401,
+        1152.542535
+      ]
+    }
+  }
+}
