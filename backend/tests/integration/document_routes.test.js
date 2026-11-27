@@ -22,7 +22,7 @@ describe('Routes: Document Management & Version History (/api/v1/documents)', ()
         status: 'PUBLISHED',
         created_by: authorId,
         deleted_at: null,
-        metadata: {},
+        metadata: { classification: 'RESTRICTED' },
         created_at: '2026-11-20T10:00:00Z',
         updated_at: '2026-11-20T10:00:00Z'
       },
@@ -74,54 +74,44 @@ describe('Routes: Document Management & Version History (/api/v1/documents)', ()
         if (table === 'documents') {
           return {
             select: (cols, opts = {}) => {
-              return {
+              let currentDocs = [...mockDocs];
+              const builder = {
                 is: (col, val) => {
-                  let filtered = mockDocs.filter(d => val === null ? d[col] === null : d[col] === val);
-                  // Apply RLS: Admin sees all; others see non-deleted PUBLISHED or own
-                  if (callerRole !== 'ADMIN') {
-                    filtered = filtered.filter(d => d.status === 'PUBLISHED' || d.created_by === callerId);
-                  }
-                  return {
-                    eq: (field, value) => {
-                      const res = filtered.filter(d => d[field] === value);
-                      return {
-                        order: () => ({
-                          range: (from, to) => Promise.resolve({ data: res.slice(from, to + 1), count: res.length, error: null })
-                        }),
-                        maybeSingle: () => Promise.resolve({ data: res[0] || null, error: null })
-                      };
-                    },
-                    ilike: (field, pattern) => {
-                      const cleanPattern = pattern.replace(/%/g, '').toLowerCase();
-                      const res = filtered.filter(d => (d[field] || '').toLowerCase().includes(cleanPattern));
-                      return {
-                        order: () => ({
-                          range: (from, to) => Promise.resolve({ data: res.slice(from, to + 1), count: res.length, error: null })
-                        })
-                      };
-                    },
-                    order: () => ({
-                      range: (from, to) => Promise.resolve({ data: filtered.slice(from, to + 1), count: filtered.length, error: null })
-                    }),
-                    maybeSingle: () => Promise.resolve({ data: filtered[0] || null, error: null })
-                  };
+                  currentDocs = currentDocs.filter(d => val === null ? d[col] === null : d[col] === val);
+                  return builder;
                 },
                 eq: (field, value) => {
-                  let res = mockDocs.filter(d => d[field] === value);
-                  if (callerRole !== 'ADMIN') {
-                    res = res.filter(d => d.status === 'PUBLISHED' || d.created_by === callerId);
+                  currentDocs = currentDocs.filter(d => d[field] === value);
+                  return builder;
+                },
+                filter: (col, op, value) => {
+                  if (col === 'metadata->>classification' && op === 'eq') {
+                    currentDocs = currentDocs.filter(d => (d.metadata?.classification || (d.metadata?.type === 'WORKING_PAPER' ? 'WORKING_PAPER' : 'INTERNAL')) === value);
                   }
-                  return {
-                    is: (c, v) => {
-                      const finalRes = res.filter(d => v === null ? d[c] === null : d[c] === v);
-                      return {
-                        maybeSingle: () => Promise.resolve({ data: finalRes[0] || null, error: null })
-                      };
-                    },
-                    maybeSingle: () => Promise.resolve({ data: res[0] || null, error: null })
-                  };
+                  return builder;
+                },
+                ilike: (field, pattern) => {
+                  const cleanPattern = pattern.replace(/%/g, '').toLowerCase();
+                  currentDocs = currentDocs.filter(d => (d[field] || '').toLowerCase().includes(cleanPattern));
+                  return builder;
+                },
+                order: () => builder,
+                range: (from, to) => {
+                  let visible = currentDocs;
+                  if (callerRole !== 'ADMIN') {
+                    visible = visible.filter(d => d.status === 'PUBLISHED' || d.created_by === callerId);
+                  }
+                  return Promise.resolve({ data: visible.slice(from, to + 1), count: visible.length, error: null });
+                },
+                maybeSingle: () => {
+                  let visible = currentDocs;
+                  if (callerRole !== 'ADMIN') {
+                    visible = visible.filter(d => d.status === 'PUBLISHED' || d.created_by === callerId);
+                  }
+                  return Promise.resolve({ data: visible[0] || null, error: null });
                 }
               };
+              return builder;
             }
           };
         }
@@ -183,6 +173,7 @@ describe('Routes: Document Management & Version History (/api/v1/documents)', ()
           if (params.p_title) doc.title = params.p_title;
           if (params.p_content !== null) doc.content = params.p_content;
           if (params.p_status) doc.status = params.p_status;
+          if (params.p_metadata) doc.metadata = { ...(doc.metadata || {}), ...params.p_metadata };
           doc.updated_at = new Date().toISOString();
           return { data: doc, error: null };
         }
@@ -291,6 +282,31 @@ describe('Routes: Document Management & Version History (/api/v1/documents)', ()
       expect(res.body.data.documents.length).toBeGreaterThan(0);
       expect(res.body.data.documents[0].title).toMatch(/Policy/i);
     });
+
+    it('DEFECT-02 regression: exposes classification and version without querying non-existent columns', async () => {
+      const res = await request(app)
+        .get('/api/v1/documents')
+        .set('Authorization', 'Bearer author-token');
+
+      expect(res.status).toBe(200);
+      const docs = res.body.data.documents;
+      expect(docs.length).toBeGreaterThan(0);
+      const targetDoc = docs.find(d => d.id === docId);
+      expect(targetDoc).toBeDefined();
+      expect(targetDoc.classification).toBe('RESTRICTED');
+      expect(targetDoc.version).toBe(1);
+    });
+
+    it('DEFECT-02 regression: correctly filters by classification using metadata jsonb query', async () => {
+      const res = await request(app)
+        .get('/api/v1/documents?classification=RESTRICTED')
+        .set('Authorization', 'Bearer author-token');
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.documents.length).toBe(1);
+      expect(res.body.data.documents[0].id).toBe(docId);
+      expect(res.body.data.documents[0].classification).toBe('RESTRICTED');
+    });
   });
 
   describe('GET /api/v1/documents/:id', () => {
@@ -303,6 +319,8 @@ describe('Routes: Document Management & Version History (/api/v1/documents)', ()
       expect(res.body.status).toBe('success');
       expect(res.body.data.document.id).toBe(docId);
       expect(res.body.data.document.title).toBe('Author Policy Document');
+      expect(res.body.data.document.classification).toBe('RESTRICTED');
+      expect(res.body.data.document.version).toBe(1);
     });
 
     it('returns 404 for non-existent document UUID', async () => {
@@ -351,6 +369,23 @@ describe('Routes: Document Management & Version History (/api/v1/documents)', ()
 
       expect(res.status).toBe(422);
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('DEFECT-02 regression: accepts top-level classification and maps to metadata in response', async () => {
+      const res = await request(app)
+        .post('/api/v1/documents')
+        .set('Authorization', 'Bearer author-token')
+        .send({
+          title: 'Classified Investigation Paper',
+          content: 'Confidential findings',
+          status: 'DRAFT',
+          classification: 'CONFIDENTIAL'
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.data.document.title).toBe('Classified Investigation Paper');
+      expect(res.body.data.document.classification).toBe('CONFIDENTIAL');
+      expect(res.body.data.document.version).toBe(1);
     });
   });
 
@@ -401,6 +436,18 @@ describe('Routes: Document Management & Version History (/api/v1/documents)', ()
 
       expect(res.status).toBe(422);
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('DEFECT-02 regression: updates document classification in metadata and returns serialized response', async () => {
+      const res = await request(app)
+        .patch(`/api/v1/documents/${docId}`)
+        .set('Authorization', 'Bearer author-token')
+        .send({
+          classification: 'TOP_SECRET'
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.document.classification).toBe('TOP_SECRET');
     });
   });
 

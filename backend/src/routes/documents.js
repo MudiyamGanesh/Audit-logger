@@ -56,6 +56,7 @@ const listDocumentsQuerySchema = z.object({
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(100).default(20),
   status: z.enum(['DRAFT', 'IN_REVIEW', 'PUBLISHED', 'ARCHIVED']).optional(),
+  classification: z.string().trim().max(100).optional(),
   search: z.string().trim().max(100).optional(),
   includeDeleted: z.enum(['true', 'false']).optional().transform(v => v === 'true')
 });
@@ -64,6 +65,7 @@ const createDocumentSchema = z.object({
   title: z.string().min(1, 'Title is required').max(255, 'Title must not exceed 255 characters').trim(),
   content: z.string().optional().default(''),
   status: z.enum(['DRAFT', 'IN_REVIEW', 'PUBLISHED', 'ARCHIVED']).optional().default('DRAFT'),
+  classification: z.string().trim().max(100).optional(),
   metadata: z.record(z.any()).optional().default({})
 });
 
@@ -71,14 +73,16 @@ const updateDocumentSchema = z.object({
   title: z.string().min(1).max(255).trim().optional(),
   content: z.string().optional(),
   status: z.enum(['DRAFT', 'IN_REVIEW', 'PUBLISHED', 'ARCHIVED']).optional(),
+  classification: z.string().trim().max(100).optional(),
   changeSummary: z.string().max(500).optional(),
   metadata: z.record(z.any()).optional()
 }).refine(data => {
   return data.title !== undefined ||
          data.content !== undefined ||
          data.status !== undefined ||
+         data.classification !== undefined ||
          data.metadata !== undefined;
-}, { message: 'At least one field (title, content, status, or metadata) must be provided for update' });
+}, { message: 'At least one field (title, content, status, classification, or metadata) must be provided for update' });
 
 const deleteDocumentQuerySchema = z.object({
   permanent: z.enum(['true', 'false']).optional().transform(v => v === 'true')
@@ -146,6 +150,27 @@ function mapRpcError(err, defaultAction = 'perform operation') {
 }
 
 // -----------------------------------------------------------------------------
+// Document Serialization Helper
+// -----------------------------------------------------------------------------
+
+/**
+ * Maps database document entity to client response contract.
+ * Derives classification and version from document metadata / versions
+ * to ensure backward compatibility without referencing non-existent columns.
+ */
+function serializeDocument(doc) {
+  if (!doc) return null;
+  const metadata = (doc.metadata && typeof doc.metadata === 'object') ? doc.metadata : {};
+  const classification = metadata.classification || (metadata.type === 'WORKING_PAPER' ? 'WORKING_PAPER' : 'INTERNAL');
+  const version = metadata.version || (doc.version_number !== undefined ? doc.version_number : 1);
+  return {
+    ...doc,
+    classification,
+    version
+  };
+}
+
+// -----------------------------------------------------------------------------
 // Document CRUD Routes
 // -----------------------------------------------------------------------------
 
@@ -155,7 +180,7 @@ function mapRpcError(err, defaultAction = 'perform operation') {
  */
 router.get('/', validate({ query: listDocumentsQuerySchema }), async (req, res, next) => {
   try {
-    const { page, limit, status, search, includeDeleted } = req.query;
+    const { page, limit, status, classification, search, includeDeleted } = req.query;
     const offset = (page - 1) * limit;
 
     let query = req.supabase
@@ -171,6 +196,11 @@ router.get('/', validate({ query: listDocumentsQuerySchema }), async (req, res, 
 
     if (status) {
       query = query.eq('status', status);
+    }
+
+    if (classification) {
+      // Safely filter on jsonb metadata rather than non-existent top-level column
+      query = query.filter('metadata->>classification', 'eq', classification);
     }
 
     if (search) {
@@ -190,11 +220,12 @@ router.get('/', validate({ query: listDocumentsQuerySchema }), async (req, res, 
 
     const total = count || 0;
     const totalPages = Math.ceil(total / limit) || 1;
+    const serializedDocuments = (documents || []).map(serializeDocument);
 
     res.json({
       status: 'success',
       data: {
-        documents: documents || [],
+        documents: serializedDocuments,
         pagination: {
           page,
           limit,
@@ -235,7 +266,7 @@ router.get('/:id', validate({ params: uuidParamSchema }), async (req, res, next)
     res.json({
       status: 'success',
       data: {
-        document
+        document: serializeDocument(document)
       }
     });
   } catch (error) {
@@ -249,13 +280,17 @@ router.get('/:id', validate({ params: uuidParamSchema }), async (req, res, next)
  */
 router.post('/', validate({ body: createDocumentSchema }), async (req, res, next) => {
   try {
-    const { title, content, status, metadata } = req.body;
+    const { title, content, status, classification, metadata: userMetadata } = req.body;
+    const metadata = { ...(userMetadata || {}) };
+    if (classification) {
+      metadata.classification = classification;
+    }
 
     const { data: newDoc, error } = await req.supabase.rpc('create_document_with_audit', {
       p_title: title,
       p_content: content || '',
       p_status: status || 'DRAFT',
-      p_metadata: metadata || {},
+      p_metadata: metadata,
       p_ip_address: req.ip || null,
       p_user_agent: req.get('user-agent') || null,
       p_correlation_id: req.id || null
@@ -269,7 +304,7 @@ router.post('/', validate({ body: createDocumentSchema }), async (req, res, next
       status: 'success',
       message: 'Document created successfully.',
       data: {
-        document: newDoc
+        document: serializeDocument(newDoc)
       }
     });
   } catch (error) {
@@ -287,7 +322,11 @@ router.patch(
   async (req, res, next) => {
     try {
       const { id } = req.params;
-      const { title, content, status, changeSummary, metadata } = req.body;
+      const { title, content, status, classification, changeSummary, metadata: userMetadata } = req.body;
+      let metadata = userMetadata;
+      if (classification !== undefined) {
+        metadata = { ...(userMetadata || {}), classification };
+      }
 
       const { data: updatedDoc, error } = await req.supabase.rpc('update_document_with_audit', {
         p_document_id: id,
@@ -309,7 +348,7 @@ router.patch(
         status: 'success',
         message: 'Document updated successfully.',
         data: {
-          document: updatedDoc
+          document: serializeDocument(updatedDoc)
         }
       });
     } catch (error) {

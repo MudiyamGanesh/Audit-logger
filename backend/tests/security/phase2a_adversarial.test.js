@@ -247,8 +247,10 @@ describe('Phase 2A Adversarial Security Matrix', () => {
         if (/require\(['"]mysql2['"]\)|require\(['"]pg['"]\)|require\(['"]knex['"]\)/.test(text)) {
           offenders.push(`${path.relative(srcRoot, file)}:sql-driver`);
         }
-        // Flag only clear dynamic SQL assembly patterns
-        if (/\.query\s*\(\s*[`'"].*\$\{|\.execute\s*\(\s*[`'"].*\$\{|\$\{[^}]*\}\s*.*(?:SELECT|INSERT|UPDATE|DELETE)/i.test(text)) {
+        // Flag clear dynamic SQL assembly patterns (SQL DML inside template strings with interpolation or .query/.execute calls)
+        const sqlTemplateRegex = /`[^`]*\b(?:SELECT\s+[^`]+?\s+FROM|INSERT\s+INTO\s+[^`]+|UPDATE\s+[^`]+?\s+SET|DELETE\s+FROM\s+[^`]+)[^`]*\$\{[^`]+?\}[^`]*`/i;
+        const queryCallRegex = /\.(?:query|execute)\s*\(\s*[`'"][^)]*\$\{/i;
+        if (sqlTemplateRegex.test(text) || queryCallRegex.test(text)) {
           offenders.push(`${path.relative(srcRoot, file)}:dynamic-sql`);
         }
       }

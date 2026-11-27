@@ -33,6 +33,16 @@ describe('Middleware: Authentication & Authorization (Unit)', () => {
       expect(next).toHaveBeenCalledWith(expect.any(UnauthorizedError));
     });
 
+    it('rejects tokens provided in query parameters (URL leakage protection)', async () => {
+      const req = { headers: {}, query: { token: 'valid.token.xyz' } };
+      const res = {};
+      const next = jest.fn();
+
+      await requireAuth(req, res, next);
+      expect(next).toHaveBeenCalledWith(expect.any(UnauthorizedError));
+      expect(next.mock.calls[0][0].message).toMatch(/Authentication token required/);
+    });
+
     it('throws UnauthorizedError when token is invalid or expired', async () => {
       setMockUserResolver(async () => null); // Simulate invalid token verification
       const req = { headers: { authorization: 'Bearer invalid.token.xyz' } };

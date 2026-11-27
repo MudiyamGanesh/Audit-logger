@@ -15,7 +15,18 @@ const envSchema = z.object({
   SUPABASE_URL: z.string().url('SUPABASE_URL must be a valid URL').or(z.literal('')).default(''),
   SUPABASE_ANON_KEY: z.string().default(''),
   SUPABASE_SERVICE_ROLE_KEY: z.string().default(''),
-  ML_SERVICE_URL: z.string().url('ML_SERVICE_URL must be a valid URL').or(z.literal('')).default(''),
+  ML_SERVICE_URL: z
+    .string()
+    .transform((val) => {
+      if (!val || val.trim() === '') return '';
+      const trimmed = val.trim();
+      if (!/^https?:\/\//i.test(trimmed)) {
+        return `http://${trimmed}`;
+      }
+      return trimmed;
+    })
+    .pipe(z.string().url('ML_SERVICE_URL must be a valid URL').or(z.literal('')))
+    .default(''),
   ML_SERVICE_SECRET: z.string().default(''),
   ML_SERVICE_TIMEOUT_MS: z.coerce.number().int().positive().max(120000).default(15000),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000), // 15 mins

@@ -3,9 +3,10 @@ const { env } = require('../config/env');
 const { getServiceRoleClient } = require('../config/supabase');
 const { AppError, NotFoundError, BadRequestError, InternalServerError } = require('../utils/errors');
 const { logger } = require('../utils/logger');
+const { dashboardService } = require('./dashboardService');
 
 const MAX_ML_RESPONSE_BYTES = 9 * 1024 * 1024;
-const DEFAULT_PRIMARY_MODEL = 'qwen/qwen3.8-27b';
+const DEFAULT_PRIMARY_MODEL = 'openai/gpt-oss-120b';
 const WORKFLOW_VERSION = 'v1.0.0';
 
 class IncidentInvestigationService {
@@ -60,6 +61,12 @@ class IncidentInvestigationService {
       new_status: 'OPEN',
       changed_by: user?.id || null,
       reason: 'Initial incident creation'
+    });
+
+    dashboardService.publishEvent('INCIDENT_CREATED', {
+      incidentId: incident.id,
+      severity: incident.severity,
+      title: incident.title
     });
 
     return incident;
@@ -139,11 +146,13 @@ class IncidentInvestigationService {
     const client = this.serviceClientFactory();
     const rawItems = [];
 
-    // 1. Fetch already recorded evidence
+    // 1. Fetch already recorded evidence (cap to most recent 50 to optimize payload and network transfer)
     const { data: linkedEvidence } = await client
       .from('incident_evidence')
       .select('*')
-      .eq('incident_id', incidentId);
+      .eq('incident_id', incidentId)
+      .order('created_at', { ascending: false })
+      .limit(50);
 
     if (linkedEvidence && linkedEvidence.length > 0) {
       for (const ev of linkedEvidence) {
@@ -425,6 +434,12 @@ class IncidentInvestigationService {
       }
     }
 
+    dashboardService.publishEvent('INVESTIGATION_COMPLETED', {
+      incidentId,
+      runId: run.id,
+      status: (completedRun || run).status
+    });
+
     return {
       incident,
       investigationRun: completedRun || run,
@@ -553,6 +568,12 @@ class IncidentInvestigationService {
       new_status: status,
       changed_by: user?.id || null,
       reason: reason || `Status changed from ${incident.status} to ${status}`
+    });
+
+    dashboardService.publishEvent('INCIDENT_STATUS_CHANGED', {
+      incidentId,
+      status,
+      previousStatus: incident.status
     });
 
     return updated;

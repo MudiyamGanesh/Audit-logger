@@ -23,7 +23,10 @@ app.set('trust proxy', 1);
 // 2. Security Headers (Helmet)
 app.use(helmetSecurity());
 
-// 3. Strict CORS Allowlist
+// 3. Root Health probe (for load balancers and orchestrator probes expecting /health)
+app.use('/health', healthRoutes);
+
+// 4. Strict CORS Allowlist
 app.use(corsHandler());
 
 // 4. Body Parsing
@@ -46,10 +49,7 @@ app.use(requestLogger());
 // 6. Global API Rate Limiting
 app.use('/api', apiLimiter);
 
-// 7. Root Health probe (for load balancers expecting /health)
-app.use('/health', healthRoutes);
-
-// 8. API v1 Routes
+// 7. API v1 Routes
 app.use('/api/v1', v1Router);
 
 // 9. Legacy Route Version Check (Codex F-04: Return HTTP 400 with documented error code)

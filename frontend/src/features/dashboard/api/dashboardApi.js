@@ -1,6 +1,15 @@
 import { apiRequest } from '../../../api/client';
 
 /**
+ * Fetch the unified Operations Dashboard dataset (Phase 7):
+ * 4 Primary Metrics, System Activity feed, Needs Attention items, Platform Health signals
+ */
+export async function fetchOperationsDashboard() {
+  const res = await apiRequest('/dashboard/operations');
+  return res.data || res;
+}
+
+/**
  * Fetch the 4 essential security metrics:
  * Total Incidents, Open Incidents, Critical Incidents, Active Investigations
  */

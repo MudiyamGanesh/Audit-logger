@@ -17,6 +17,7 @@ const anomalyRoutes = require('./anomalies');
 const agentRoutes = require('./agent');
 const incidentRoutes = require('./incidents');
 const dashboardRoutes = require('./dashboard');
+const notificationRoutes = require('./notifications');
 
 // Mount active sub-routers
 router.use('/health', healthRoutes);
@@ -28,6 +29,7 @@ router.use('/anomalies', anomalyRoutes);
 router.use('/agent', agentRoutes);
 router.use('/incidents', incidentRoutes);
 router.use('/dashboard', dashboardRoutes);
+router.use('/notifications', notificationRoutes);
 
 // Informational root catalog endpoint for /api/v1
 router.get('/', (req, res) => {
@@ -79,8 +81,16 @@ router.get('/', (req, res) => {
         investigations: 'GET /api/v1/incidents/:id/investigations'
       },
       dashboard: {
+        operations: 'GET /api/v1/dashboard/operations',
+        stream: 'GET /api/v1/dashboard/stream',
         summary: 'GET /api/v1/dashboard/summary',
         activity: 'GET /api/v1/dashboard/activity'
+      },
+      notifications: {
+        list: 'GET /api/v1/notifications',
+        unreadCount: 'GET /api/v1/notifications/unread-count',
+        markRead: 'PATCH /api/v1/notifications/:id/read',
+        markAllRead: 'POST /api/v1/notifications/read-all'
       }
     }
   });

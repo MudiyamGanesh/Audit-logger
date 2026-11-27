@@ -28,14 +28,14 @@ function setMockUserResolver(fn) {
 async function requireAuth(req, res, next) {
   try {
     const authHeader = req.headers.authorization;
+    let token = null;
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      throw new UnauthorizedError('Authentication token required');
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      token = authHeader.substring(7).trim();
     }
 
-    const token = authHeader.substring(7).trim();
     if (!token) {
-      throw new UnauthorizedError('Authentication token missing or empty');
+      throw new UnauthorizedError('Authentication token required');
     }
 
     let authUser = null;

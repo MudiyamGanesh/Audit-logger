@@ -100,7 +100,8 @@ export function generateHumanSummary(action, entityType, oldData, newData) {
     case 'DOCUMENT_DELETE':
       return `Deleted ${entity} "${oldData?.title || oldData?.filename || 'Untitled'}".`;
     case 'ATTACHMENT_CREATE':
-      return `Uploaded attachment "${newData?.filename || 'File'}" (${newData?.file_size ? Math.round(newData.file_size / 1024) + ' KB' : 'unknown size'}).`;
+    case 'ATTACHMENT_UPLOAD':
+      return `Uploaded attachment "${newData?.filename || oldData?.filename || 'File'}" (${(newData?.file_size || oldData?.file_size) ? Math.round((newData?.file_size || oldData?.file_size) / 1024) + ' KB' : 'stored'}).`;
     case 'ATTACHMENT_DELETE':
       return `Deleted attachment "${oldData?.filename || 'File'}".`;
     case 'INVITE':

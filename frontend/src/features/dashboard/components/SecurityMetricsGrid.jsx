@@ -1,44 +1,40 @@
 import React from 'react';
-import { ShieldAlert, AlertTriangle, Cpu, FolderArchive } from 'lucide-react';
+import { ShieldAlert, AlertTriangle, Cpu, Bell } from 'lucide-react';
 import { Skeleton } from '../../../components/common/LoadingSkeleton';
 
 const METRIC_CONFIGS = [
   {
-    key: 'totalIncidents',
-    label: 'Total Incidents',
-    subtext: 'Recorded security incidents',
-    icon: FolderArchive,
-    tone: 'text-light-text-secondary dark:text-dark-text-secondary bg-light-surface-2 dark:bg-dark-surface-2 border-light-border dark:border-dark-border'
-  },
-  {
     key: 'openIncidents',
-    label: 'Open Incidents',
-    subtext: 'Requiring operational attention',
+    label: 'Open incidents',
+    subtext: 'Requiring operator triage',
     icon: AlertTriangle,
-    tone: 'text-brand-accent bg-dark-accent-subtle/40 border-brand-accent/30'
   },
   {
     key: 'criticalIncidents',
-    label: 'Critical Incidents',
+    label: 'Critical incidents',
     subtext: 'Highest forensic severity',
     icon: ShieldAlert,
-    tone: 'text-light-text-primary dark:text-dark-text-primary bg-light-surface-2/60 dark:bg-dark-surface-2/60 border-light-border/80 dark:border-dark-border/80'
   },
   {
     key: 'activeInvestigations',
-    label: 'Active Investigations',
+    label: 'Active investigations',
     subtext: 'LangGraph runs in progress',
     icon: Cpu,
-    tone: 'text-brand-accent bg-brand-midnight border-dark-border/70 shadow-sm'
-  }
+  },
+  {
+    key: 'unreviewedAlerts',
+    label: 'Unreviewed alerts',
+    subtext: 'ML detections awaiting triage',
+    icon: Bell,
+  },
 ];
 
-export function SecurityMetricsGrid({ metrics, isLoading = false, error = null }) {
+export function SecurityMetricsGrid({ metrics = {}, isLoading = false, error = null }) {
   if (isLoading) {
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[1, 2, 3, 4].map((i) => (
-          <Skeleton key={i} className="h-24 w-full rounded-card" />
+          <Skeleton key={i} className="h-[92px] w-full rounded-card" />
         ))}
       </div>
     );
@@ -53,7 +49,7 @@ export function SecurityMetricsGrid({ metrics, isLoading = false, error = null }
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
       {METRIC_CONFIGS.map((config) => {
         const Icon = config.icon;
         const val = metrics?.[config.key] ?? 0;
@@ -61,20 +57,20 @@ export function SecurityMetricsGrid({ metrics, isLoading = false, error = null }
         return (
           <div
             key={config.key}
-            className={`p-3.5 rounded-card border ${config.tone} transition-colors flex flex-col justify-between`}
+            className="p-4 rounded-card border border-light-border dark:border-dark-border bg-light-surface-1 dark:bg-dark-surface-1 transition-colors flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-light-text-secondary dark:text-dark-text-secondary">
                 {config.label}
               </span>
-              <Icon className="w-4 h-4 text-brand-accent" />
+              <Icon className="w-4 h-4 text-brand-accent shrink-0" strokeWidth={1.5} />
             </div>
 
             <div className="mt-2.5">
-              <span className="text-2xl font-bold tracking-tight font-mono tabular-nums text-light-text-primary dark:text-dark-text-primary">
+              <span className="text-[28px] font-bold tracking-tight font-mono tabular-nums leading-none text-light-text-primary dark:text-dark-text-primary block">
                 {val}
               </span>
-              <p className="text-[11px] text-light-text-muted dark:text-dark-text-muted mt-0.5 truncate">
+              <p className="text-[11px] text-light-text-muted dark:text-dark-text-muted mt-1 truncate">
                 {config.subtext}
               </p>
             </div>

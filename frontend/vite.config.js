@@ -11,6 +11,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      'next/link': path.resolve(__dirname, './src/lib/next-link-shim.jsx'),
+      'next/image': path.resolve(__dirname, './src/lib/next-image-shim.jsx'),
     },
   },
   server: {

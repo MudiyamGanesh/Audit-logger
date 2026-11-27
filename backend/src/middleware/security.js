@@ -59,16 +59,17 @@ function corsHandler() {
 
   return cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (e.g., curl, mobile apps, server-to-server) in development or test
+      // Allow requests with no origin (e.g., curl, mobile apps, health checks, server-to-server)
       if (!origin) {
-        if (env.NODE_ENV !== 'production') {
-          return callback(null, true);
-        }
-        // In production, reject empty origins for web browsers
-        return callback(new ForbiddenError('Missing Origin header'));
+        return callback(null, true);
       }
 
       if (allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      // Allow Vercel preview and production deployments
+      if (origin.endsWith('.vercel.app')) {
         return callback(null, true);
       }
 

@@ -45,6 +45,14 @@ function createMockDatabase() {
         incident_id: 'inc-3',
         status: 'COMPLETED',
         started_at: new Date('2026-11-22T08:05:00Z').toISOString()
+      },
+      {
+        id: 'run-3',
+        incident_id: 'inc-1',
+        status: 'FAILED',
+        error_details: { message: 'AI model context length exceeded', code: 'CONTEXT_OVERFLOW' },
+        started_at: new Date('2026-11-23T11:10:00Z').toISOString(),
+        ended_at: new Date('2026-11-23T11:12:00Z').toISOString()
       }
     ],
     anomaly_detections: [
@@ -78,6 +86,7 @@ function createMockDatabase() {
       const records = state[table] || [];
       const filters = {};
       let inFilters = {};
+      let gteFilters = {};
       let isHead = false;
       let limitVal = null;
 
@@ -94,6 +103,10 @@ function createMockDatabase() {
           inFilters[field] = values;
           return builder;
         },
+        gte(field, val) {
+          gteFilters[field] = val;
+          return builder;
+        },
         order() {
           return builder;
         },
@@ -108,6 +121,9 @@ function createMockDatabase() {
             }
             for (const [k, vals] of Object.entries(inFilters)) {
               if (!vals.includes(r[k])) return false;
+            }
+            for (const [k, val] of Object.entries(gteFilters)) {
+              if (new Date(r[k]).getTime() < new Date(val).getTime()) return false;
             }
             return true;
           });
@@ -267,6 +283,195 @@ describe('Dashboard Security & Summary Routes (Phase 6)', () => {
 
       expect(res.status).toBe(422);
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+  });
+
+  describe('GET /api/v1/dashboard/operations (Phase 7 Unified Operations Dashboard)', () => {
+    it('rejects unauthenticated requests with 401', async () => {
+      const res = await request(app).get('/api/v1/dashboard/operations');
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+    });
+
+    it('rejects standard USER role requests with 403', async () => {
+      const res = await request(app)
+        .get('/api/v1/dashboard/operations')
+        .set('Authorization', 'Bearer user');
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+    });
+
+    it('returns complete aggregated operations payload for AUDITOR', async () => {
+      // Mock fetch for ML service
+      testService.fetchImpl = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ status: 'healthy' })
+      });
+
+      const res = await request(app)
+        .get('/api/v1/dashboard/operations')
+        .set('Authorization', 'Bearer auditor');
+
+      expect(res.status).toBe(200);
+      expect(res.body.status).toBe('success');
+      const data = res.body.data;
+
+      // 1. Four primary metrics
+      expect(data).toHaveProperty('metrics');
+      expect(data.metrics).toHaveProperty('auditEventsToday');
+      expect(data.metrics).toHaveProperty('activeIncidents');
+      expect(data.metrics).toHaveProperty('unreviewedAlerts');
+      expect(data.metrics).toHaveProperty('activeInvestigations');
+      expect(data.metrics.activeIncidents).toBe(2);
+      expect(data.metrics.unreviewedAlerts).toBe(1);
+      expect(data.metrics.activeInvestigations).toBe(1);
+
+      // 2. System Activity
+      expect(data).toHaveProperty('systemActivity');
+      expect(Array.isArray(data.systemActivity)).toBe(true);
+
+      // 3. Needs Attention
+      expect(data).toHaveProperty('needsAttention');
+      expect(Array.isArray(data.needsAttention)).toBe(true);
+      if (data.needsAttention.length > 0) {
+        expect(data.needsAttention[0]).toHaveProperty('title');
+        expect(data.needsAttention[0]).toHaveProperty('severity');
+        expect(data.needsAttention[0]).toHaveProperty('status');
+        expect(data.needsAttention[0]).toHaveProperty('link');
+      }
+
+      // 4. Platform Health
+      expect(data).toHaveProperty('platformHealth');
+      expect(data.platformHealth).toHaveProperty('overallStatus');
+      expect(data.platformHealth).toHaveProperty('services');
+      expect(Array.isArray(data.platformHealth.services)).toBe(true);
+      expect(data.platformHealth.services.length).toBe(5);
+
+      const serviceIds = data.platformHealth.services.map(s => s.id);
+      expect(serviceIds).toContain('backend');
+      expect(serviceIds).toContain('database');
+      expect(serviceIds).toContain('ml_service');
+      expect(serviceIds).toContain('vehicle_node');
+      expect(serviceIds).toContain('gateway_node');
+    });
+
+    it('returns complete aggregated operations payload for ADMIN', async () => {
+      testService.fetchImpl = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ status: 'healthy' })
+      });
+
+      const res = await request(app)
+        .get('/api/v1/dashboard/operations')
+        .set('Authorization', 'Bearer admin');
+
+      expect(res.status).toBe(200);
+      expect(res.body.status).toBe('success');
+      expect(res.body.data.metrics).toBeDefined();
+    });
+
+    it('DEFECT-01 regression: correctly surfaces failed investigation runs using error_details and started_at', async () => {
+      testService.fetchImpl = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ status: 'healthy' })
+      });
+
+      const res = await request(app)
+        .get('/api/v1/dashboard/operations')
+        .set('Authorization', 'Bearer auditor');
+
+      expect(res.status).toBe(200);
+      const needsAttention = res.body.data.needsAttention;
+      const failedRunItem = needsAttention.find(item => item.sourceType === 'INVESTIGATION');
+
+      expect(failedRunItem).toBeDefined();
+      expect(failedRunItem.id).toBe('attention-run-run-3');
+      expect(failedRunItem.status).toBe('FAILED');
+      expect(failedRunItem.severity).toBe('HIGH');
+      expect(failedRunItem.reason).toBe('AI model context length exceeded');
+      expect(failedRunItem.error_message).toBe('AI model context length exceeded');
+      expect(failedRunItem.error_details).toEqual({
+        message: 'AI model context length exceeded',
+        code: 'CONTEXT_OVERFLOW'
+      });
+      expect(failedRunItem.timestamp).toBe(new Date('2026-11-23T11:12:00Z').toISOString());
+    });
+
+    it('DEFECT-01 regression: handles string error_details and null error_details gracefully', async () => {
+      testService.fetchImpl = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ status: 'healthy' })
+      });
+
+      // Add run with string error_details and run with null error_details
+      mockDb.state.investigation_runs.push({
+        id: 'run-4',
+        incident_id: 'inc-1',
+        status: 'FAILED',
+        error_details: 'Gateway timeout from LLM provider',
+        started_at: new Date('2026-11-23T11:20:00Z').toISOString(),
+        ended_at: new Date('2026-11-23T11:21:00Z').toISOString()
+      });
+      mockDb.state.investigation_runs.push({
+        id: 'run-5',
+        incident_id: 'inc-1',
+        status: 'FAILED',
+        error_details: null,
+        started_at: new Date('2026-11-23T11:25:00Z').toISOString(),
+        ended_at: null
+      });
+
+      const res = await request(app)
+        .get('/api/v1/dashboard/operations')
+        .set('Authorization', 'Bearer auditor');
+
+      expect(res.status).toBe(200);
+      const strItem = res.body.data.needsAttention.find(item => item.id === 'attention-run-run-4');
+      expect(strItem).toBeDefined();
+      expect(strItem.reason).toBe('Gateway timeout from LLM provider');
+      expect(strItem.error_message).toBe('Gateway timeout from LLM provider');
+
+      const nullItem = res.body.data.needsAttention.find(item => item.id === 'attention-run-run-5');
+      expect(nullItem).toBeDefined();
+      expect(nullItem.reason).toBe('Forensic investigation workflow failed during execution');
+      expect(nullItem.error_message).toBe('Forensic investigation workflow failed during execution');
+      expect(nullItem.timestamp).toBe(new Date('2026-11-23T11:25:00Z').toISOString());
+    });
+  });
+
+  describe('GET /api/v1/dashboard/stream (SSE stream)', () => {
+    it('rejects unauthenticated requests to stream with 401', async () => {
+      const res = await request(app).get('/api/v1/dashboard/stream');
+      expect(res.status).toBe(401);
+    });
+
+    it('rejects standard USER role requests to stream with 403', async () => {
+      const res = await request(app)
+        .get('/api/v1/dashboard/stream')
+        .set('Authorization', 'Bearer user');
+      expect(res.status).toBe(403);
+    });
+
+    it('allows AUDITOR to connect to stream with Bearer authorization header', async () => {
+      const reqStream = request(app)
+        .get('/api/v1/dashboard/stream')
+        .set('Authorization', 'Bearer auditor')
+        .buffer(false);
+
+      // Prevent unhandled error event upon client-side socket abort
+      reqStream.on('error', () => {});
+
+      const res = await new Promise((resolve) => {
+        reqStream.on('response', (response) => {
+          response.on('error', () => {});
+          resolve(response);
+          reqStream.abort();
+        });
+        reqStream.end();
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toContain('text/event-stream');
     });
   });
 });
