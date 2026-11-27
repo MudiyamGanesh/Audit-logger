@@ -22,17 +22,17 @@ export default function App() {
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
-        <ThemeProvider>
-          <ToastProvider>
-            <AuthProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <ThemeProvider>
               <NotificationProvider>
                 <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
                   <AppRoutes />
                 </BrowserRouter>
               </NotificationProvider>
-            </AuthProvider>
-          </ToastProvider>
-        </ThemeProvider>
+            </ThemeProvider>
+          </AuthProvider>
+        </ToastProvider>
       </QueryClientProvider>
     </ErrorBoundary>
   );

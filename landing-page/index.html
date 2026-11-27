@@ -3,36 +3,41 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Audit Logger — Immutable audit logging, Isolation Forest behavioral anomaly detection, and LangGraph evidence-grounded AI incident investigation." />
-  <title>Audit Logger — Audit Integrity, Anomaly Detection &amp; AI Investigation</title>
+  <meta name="description" content="Audit Logger — interactive project showcase demonstrating document lifecycle auditing, role permissions, unusual activity simulation, and evidence-based incident investigation." />
+  <title>Audit Logger — Interactive Project Showcase</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #05060B;
-      --surface-1: #0A0C14;
-      --surface-2: #12131A;
-      --surface-glass: rgba(10, 12, 20, 0.78);
+      --bg: #060A14;
+      --bg-navy: #0B1220;
+      --surface: #0F172A;
+      --surface-subtle: #141E33;
+      --paper: #F3F6FA;
+      --paper-ink: #0B1220;
+      --paper-muted: #475569;
+      --paper-line: rgba(11, 18, 32, 0.12);
+      --text: #F3F6FA;
+      --text-secondary: #9CA7BE;
+      --text-muted: #6C7790;
+      --accent: #4F7CFE;
       --accent-soft: #6E96FB;
-      --accent-primary: #1C2BFF;
-      --accent-brand: #4F7CFE;
-      --text-main: #FFFFFF;
-      --text-muted: #A7ADBE;
-      --text-dim: #737B91;
-      --border: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(110, 150, 251, 0.28);
-      --success: #22C55E;
-      --warning: #F59E0B;
-      --critical: #EF4444;
-      --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      --radius-sm: 8px;
-      --radius-md: 14px;
-      --radius-lg: 18px;
-      --max-w: 1250px;
-      --nav-h: 72px;
+      --amber: #F59E0B;
+      --amber-text: #FCD34D;
+      --border: rgba(243, 246, 250, 0.09);
+      --border-strong: rgba(79, 124, 254, 0.42);
+      --amber-border: rgba(245, 158, 11, 0.36);
+      --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --max-w: 1200px;
+      --gutter: clamp(16px, 4vw, 40px);
+      --nav-h: 64px;
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --r-badge: 4px;
+      --r-btn: 6px;
+      --r-card: 10px;
+      --r-dialog: 12px;
     }
 
     *, *::before, *::after {
@@ -41,36 +46,28 @@
 
     html {
       scroll-behavior: smooth;
-      background-color: var(--bg);
-      color: var(--text-main);
+      background: var(--bg);
+      color: var(--text);
       font-family: var(--font-sans);
       -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
     }
 
     body {
       margin: 0;
-      padding: 0;
-      background-color: var(--bg);
-      color: var(--text-main);
-      font-size: 16px;
-      line-height: 1.6;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1.55;
       overflow-x: clip;
     }
 
-    a {
-      color: inherit;
-      text-decoration: none;
-    }
-
-    button {
-      font-family: inherit;
-      cursor: pointer;
-    }
+    h1, h2, h3, h4, p { margin: 0; }
+    a { color: inherit; text-decoration: none; }
+    button, input, select, textarea { font-family: inherit; }
 
     :focus-visible {
       outline: 2px solid var(--accent-soft);
-      outline-offset: 3px;
+      outline-offset: 2px;
       border-radius: 4px;
     }
 
@@ -78,201 +75,19 @@
       width: 100%;
       max-width: var(--max-w);
       margin-inline: auto;
-      padding-inline: clamp(16px, 4vw, 32px);
+      padding-inline: var(--gutter);
     }
 
-    /* Ambient subtle grid & restrained top glow */
-    .page-backdrop {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: -1;
-      background:
-        radial-gradient(ellipse 75% 45% at 50% -10%, rgba(28, 43, 255, 0.16), transparent 70%),
-        radial-gradient(ellipse 45% 35% at 85% 18%, rgba(110, 150, 251, 0.08), transparent 70%);
-    }
+    .mono { font-family: var(--font-mono); }
+    .tabular { font-variant-numeric: tabular-nums; }
 
-    /* Typography helpers */
-    .mono {
-      font-family: var(--font-mono);
-    }
-
-    .tabular {
-      font-variant-numeric: tabular-nums;
-    }
-
-    .section-eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      font-weight: 500;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--accent-soft);
-      margin-bottom: 14px;
-    }
-
-    .section-eyebrow::before {
-      content: "";
-      width: 18px;
-      height: 1px;
-      background: linear-gradient(90deg, var(--accent-primary), var(--accent-soft));
-    }
-
-    h1, h2, h3, h4, p {
-      margin: 0;
-    }
-
-    .section-title {
-      font-size: clamp(2rem, 4vw, 3.125rem);
-      line-height: 1.12;
-      letter-spacing: -0.025em;
-      font-weight: 600;
-      color: var(--text-main);
-      max-width: 18ch;
-    }
-
-    .section-title--wide {
-      max-width: 24ch;
-    }
-
-    .section-lead {
-      margin-top: 16px;
-      font-size: clamp(15px, 1.4vw, 17px);
-      line-height: 1.65;
-      color: var(--text-muted);
-      max-width: 66ch;
-    }
-
-    section {
-      padding-block: clamp(68px, 8.5vw, 112px);
-      border-top: 1px solid var(--border);
-      scroll-margin-top: calc(var(--nav-h) + 16px);
-    }
-
-    section#hero {
-      border-top: none;
-      padding-top: clamp(44px, 6vw, 80px);
-      padding-bottom: clamp(72px, 9vw, 120px);
-    }
-
-    /* Demo badges & pills */
-    .demo-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      border: 1px solid rgba(110, 150, 251, 0.32);
-      background: rgba(110, 150, 251, 0.1);
-      color: var(--accent-soft);
-      font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 500;
-      letter-spacing: 0.04em;
-      white-space: nowrap;
-    }
-
-    .demo-badge--warn {
-      border-color: rgba(245, 158, 11, 0.32);
-      background: rgba(245, 158, 11, 0.1);
-      color: #FCD34D;
-    }
-
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 3px 9px;
-      border-radius: 6px;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 500;
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.03);
-      color: var(--text-muted);
-    }
-
-    .status-pill--success {
-      border-color: rgba(34, 197, 94, 0.3);
-      background: rgba(34, 197, 94, 0.1);
-      color: #86EFAC;
-    }
-
-    .status-pill--warn {
-      border-color: rgba(245, 158, 11, 0.3);
-      background: rgba(245, 158, 11, 0.1);
-      color: #FCD34D;
-    }
-
-    .status-pill--critical {
-      border-color: rgba(239, 68, 68, 0.32);
-      background: rgba(239, 68, 68, 0.12);
-      color: #FCA5A5;
-    }
-
-    .status-pill--blue {
-      border-color: rgba(110, 150, 251, 0.32);
-      background: rgba(110, 150, 251, 0.12);
-      color: var(--accent-soft);
-    }
-
-    /* Buttons */
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      height: 44px;
-      padding-inline: 20px;
-      border-radius: 10px;
-      font-size: 14px;
-      font-weight: 500;
-      border: 1px solid transparent;
-      transition: background-color 180ms var(--ease), border-color 180ms var(--ease), transform 180ms var(--ease), color 180ms var(--ease);
-    }
-
-    .btn-primary {
-      background: linear-gradient(135deg, var(--accent-primary), var(--accent-brand));
-      color: #FFFFFF;
-      border-color: rgba(110, 150, 251, 0.35);
-      box-shadow: 0 8px 24px -10px rgba(28, 43, 255, 0.65);
-    }
-
-    .btn-primary:hover {
-      background: linear-gradient(135deg, #2737FF, #6E96FB);
-      transform: translateY(-1px);
-    }
-
-    .btn-secondary {
-      background: var(--surface-2);
-      color: var(--text-main);
-      border-color: var(--border);
-    }
-
-    .btn-secondary:hover {
-      border-color: var(--border-strong);
-      background: #171A24;
-    }
-
-    .btn-sm {
-      height: 36px;
-      padding-inline: 14px;
-      font-size: 13px;
-      border-radius: 8px;
-    }
-
-    /* Header / Navbar */
+    /* Minimal Top Navigation */
     .site-header {
       position: sticky;
       top: 0;
-      z-index: 40;
+      z-index: 30;
       height: var(--nav-h);
-      background: rgba(5, 6, 11, 0.8);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      background: rgba(6, 10, 20, 0.94);
       border-bottom: 1px solid var(--border);
     }
 
@@ -287,62 +102,40 @@
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 11px;
-      font-weight: 600;
+      gap: 10px;
       font-size: 15px;
-      letter-spacing: -0.01em;
-      color: var(--text-main);
-      shrink: 0;
-    }
-
-    .brand-mark {
-      width: 30px;
-      height: 30px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 8px;
-      background: rgba(79, 124, 254, 0.12);
-      border: 1px solid rgba(110, 150, 251, 0.25);
-      padding: 4px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
     }
 
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 24px;
+      gap: 28px;
       list-style: none;
       margin: 0;
       padding: 0;
     }
 
     .nav-links a {
-      font-size: 13.5px;
-      color: var(--text-muted);
-      transition: color 160ms var(--ease);
+      font-size: 14px;
+      color: var(--text-secondary);
+      transition: color 150ms var(--ease);
     }
 
-    .nav-links a:hover,
-    .nav-links a.is-active {
-      color: var(--text-main);
-    }
-
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .nav-links a:hover { color: var(--text); }
 
     .nav-toggle {
       display: none;
       align-items: center;
       justify-content: center;
-      width: 40px;
-      height: 40px;
-      border-radius: 9px;
-      background: var(--surface-2);
+      width: 44px;
+      height: 44px;
+      border-radius: var(--r-btn);
+      background: transparent;
       border: 1px solid var(--border);
-      color: var(--text-main);
+      color: var(--text);
+      cursor: pointer;
     }
 
     .mobile-menu {
@@ -351,1067 +144,694 @@
       top: var(--nav-h);
       left: 0;
       right: 0;
-      background: rgba(10, 12, 20, 0.98);
-      backdrop-filter: blur(20px);
+      background: var(--bg-navy);
       border-bottom: 1px solid var(--border);
-      padding: 20px clamp(16px, 4vw, 32px) 24px;
-      z-index: 39;
+      padding: 12px var(--gutter) 20px;
+      z-index: 29;
     }
 
-    .mobile-menu.is-open {
-      display: block;
-    }
-
-    .mobile-menu ul {
-      list-style: none;
-      padding: 0;
-      margin: 0 0 18px 0;
-      display: grid;
-      gap: 8px;
-    }
-
-    .mobile-menu li a {
-      display: block;
-      padding: 10px 12px;
-      border-radius: 8px;
-      color: var(--text-muted);
-      font-size: 15px;
-    }
-
-    .mobile-menu li a:hover {
-      background: var(--surface-2);
-      color: var(--text-main);
-    }
-
-    @media (max-width: 960px) {
-      .nav-links,
-      .nav-actions-desktop {
-        display: none;
-      }
-      .nav-toggle {
-        display: inline-flex;
-      }
-    }
-
-    /* Card base */
-    .card {
-      background: linear-gradient(180deg, rgba(18, 19, 26, 0.88) 0%, rgba(10, 12, 20, 0.94) 100%);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 24px;
-      transition: border-color 200ms var(--ease), background-color 200ms var(--ease);
-    }
-
-    .card:hover {
-      border-color: rgba(255, 255, 255, 0.14);
-    }
-
-    .card-title {
-      font-size: clamp(18px, 1.8vw, 20px);
-      font-weight: 600;
-      letter-spacing: -0.015em;
-      color: var(--text-main);
-      margin-bottom: 8px;
-    }
-
-    .card-text {
-      font-size: 15px;
-      color: var(--text-muted);
-      line-height: 1.6;
-    }
-
-    /* SECTION 01: HERO */
-    .hero-grid {
-      display: grid;
-      grid-template-columns: 1.08fr 0.92fr;
-      gap: clamp(32px, 5vw, 60px);
-      align-items: center;
-    }
-
-    @media (max-width: 960px) {
-      .hero-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .hero-title {
-      font-size: clamp(2.5rem, 6vw, 5.15rem);
-      line-height: 1.03;
-      letter-spacing: -0.035em;
-      font-weight: 700;
-      color: var(--text-main);
-      margin-bottom: 20px;
-    }
-
-    .hero-title span {
-      background: linear-gradient(135deg, #FFFFFF 35%, #6E96FB 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-
-    .hero-subtitle {
-      font-size: clamp(18px, 2vw, 22px);
-      font-weight: 500;
-      color: #E2E7F5;
-      line-height: 1.38;
-      letter-spacing: -0.01em;
-      margin-bottom: 14px;
-    }
-
-    .hero-desc {
-      font-size: 16px;
-      color: var(--text-muted);
-      max-width: 56ch;
-      line-height: 1.65;
-      margin-bottom: 28px;
-    }
-
-    .hero-capabilities {
+    .mobile-menu.is-open { display: block; }
+    .mobile-menu ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+    .mobile-menu a {
       display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 32px;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 8px;
+      border-radius: var(--r-btn);
+      color: var(--text-secondary);
+      font-size: 15px;
+    }
+    .mobile-menu a:hover { background: var(--surface); color: var(--text); }
+
+    @media (max-width: 680px) {
+      .nav-links { display: none; }
+      .nav-toggle { display: inline-flex; }
     }
 
-    .capability-chip {
+    /* Controls & Subtle Tokens */
+    .btn {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 8px;
-      padding: 8px 13px;
-      border-radius: 999px;
-      background: var(--surface-1);
-      border: 1px solid var(--border);
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: #D7DEF0;
-    }
-
-    .capability-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--accent-soft);
-      box-shadow: 0 0 8px rgba(110, 150, 251, 0.8);
-    }
-
-    .hero-ctas {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
-    /* Hero abstract system canvas */
-    .hero-visual {
-      position: relative;
-      background: linear-gradient(180deg, rgba(12, 15, 24, 0.92), rgba(7, 9, 15, 0.96));
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 20px;
-      overflow: hidden;
-      box-shadow: 0 24px 64px -32px rgba(28, 43, 255, 0.35);
-    }
-
-    .hero-visual-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding-bottom: 14px;
-      margin-bottom: 14px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .hero-visual-title {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--text-muted);
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-    }
-
-    .flow-svg {
-      width: 100%;
-      height: auto;
-      display: block;
-    }
-
-    .pulse-ring {
-      animation: pulseRing 3s ease-in-out infinite;
-      transform-origin: center;
-    }
-
-    .data-packet {
-      animation: flowDash 3.6s linear infinite;
-    }
-
-    @keyframes pulseRing {
-      0%, 100% { opacity: 0.35; }
-      50% { opacity: 0.85; }
-    }
-
-    @keyframes flowDash {
-      to { stroke-dashoffset: -48; }
-    }
-
-    /* SECTION 02: PROBLEM */
-    .problem-grid {
-      margin-top: 40px;
-      display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      gap: 16px;
-    }
-
-    .problem-card {
-      grid-column: span 2;
-    }
-
-    .problem-card--wide {
-      grid-column: span 3;
-    }
-
-    @media (max-width: 900px) {
-      .problem-card,
-      .problem-card--wide {
-        grid-column: span 3;
-      }
-    }
-
-    @media (max-width: 620px) {
-      .problem-grid {
-        grid-template-columns: 1fr;
-      }
-      .problem-card,
-      .problem-card--wide {
-        grid-column: span 1;
-      }
-    }
-
-    .problem-index {
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: var(--accent-soft);
-      margin-bottom: 14px;
-      display: block;
-    }
-
-    .conclusion-bar {
-      margin-top: 24px;
-      padding: 20px 24px;
-      border-radius: var(--radius-md);
-      background: linear-gradient(90deg, rgba(28, 43, 255, 0.12), rgba(110, 150, 251, 0.05));
-      border: 1px solid var(--border-strong);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
-
-    .conclusion-bar p {
-      font-size: 16px;
+      min-height: 36px;
+      padding: 0 14px;
+      border-radius: var(--r-btn);
+      font-size: 13.5px;
       font-weight: 500;
-      color: var(--text-main);
+      border: 1px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), opacity 150ms var(--ease);
     }
 
-    /* SECTION 03: HOW IT WORKS */
-    .pipeline-flow {
-      margin-top: 40px;
-      padding: 24px;
-      background: var(--surface-1);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-    }
+    .btn-lg { min-height: 44px; padding: 0 20px; font-size: 14px; }
+    .btn-sm { min-height: 32px; padding: 0 10px; font-size: 12.5px; }
 
-    .pipeline-track {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 14px;
-      align-items: stretch;
+    .btn-primary {
+      background: var(--accent);
+      color: #FFFFFF;
     }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-soft); }
 
-    @media (max-width: 960px) {
-      .pipeline-track {
-        grid-template-columns: repeat(2, 1fr);
-      }
+    .btn-secondary {
+      background: var(--bg-navy);
+      color: var(--text);
+      border-color: var(--border);
     }
+    .btn-secondary:hover:not(:disabled) { border-color: var(--border-strong); background: var(--surface); }
 
-    @media (max-width: 560px) {
-      .pipeline-track {
-        grid-template-columns: 1fr;
-      }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-secondary);
     }
+    .btn-ghost:hover:not(:disabled) { background: rgba(243, 246, 250, 0.06); color: var(--text); }
 
-    .pipeline-step {
-      position: relative;
-      padding: 16px;
-      border-radius: var(--radius-sm);
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 8px;
+    .btn-amber {
+      background: rgba(245, 158, 11, 0.12);
+      color: var(--amber-text);
+      border-color: var(--amber-border);
     }
+    .btn-amber:hover:not(:disabled) { background: rgba(245, 158, 11, 0.2); }
 
-    .pipeline-step--highlight {
-      border-color: rgba(110, 150, 251, 0.35);
-      background: linear-gradient(180deg, rgba(28, 43, 255, 0.12), rgba(18, 19, 26, 0.92));
+    .btn-dark {
+      background: var(--paper-ink);
+      color: var(--paper);
     }
+    .btn-dark:hover:not(:disabled) { opacity: 0.88; }
 
-    .pipeline-step-num {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--accent-soft);
-      display: flex;
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    .tag {
+      display: inline-flex;
       align-items: center;
-      justify-content: space-between;
-    }
-
-    .pipeline-step-label {
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--text-main);
-    }
-
-    .pipeline-step-sub {
-      font-size: 12.5px;
-      color: var(--text-muted);
-    }
-
-    .arch-grid {
-      margin-top: 24px;
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 14px;
-    }
-
-    @media (max-width: 1100px) {
-      .arch-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-
-    @media (max-width: 620px) {
-      .arch-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .arch-card {
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .arch-tech {
+      gap: 6px;
+      padding: 2px 7px;
+      border-radius: var(--r-badge);
       font-family: var(--font-mono);
       font-size: 11px;
-      color: var(--accent-soft);
-      padding: 4px 8px;
-      border-radius: 5px;
-      background: rgba(110, 150, 251, 0.08);
-      border: 1px solid rgba(110, 150, 251, 0.18);
-      align-self: flex-start;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      white-space: nowrap;
     }
 
-    /* SECTION 04: AUDIT LOGGING */
-    .split-layout {
-      margin-top: 40px;
+    .tag-accent {
+      border-color: var(--border-strong);
+      color: var(--accent-soft);
+      background: rgba(79, 124, 254, 0.08);
+    }
+
+    .tag-amber {
+      border-color: var(--amber-border);
+      color: var(--amber-text);
+      background: rgba(245, 158, 11, 0.08);
+    }
+
+    /* Continuous Asymmetric Two-Column Journey */
+    .showcase-band {
+      padding-block: clamp(32px, 5vw, 64px) clamp(56px, 7vw, 96px);
+    }
+
+    .showcase-grid {
       display: grid;
-      grid-template-columns: 0.92fr 1.08fr;
-      gap: 28px;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+      gap: clamp(32px, 5vw, 64px) clamp(28px, 4.5vw, 56px);
       align-items: start;
     }
 
-    @media (max-width: 920px) {
-      .split-layout {
-        grid-template-columns: 1fr;
+    @media (min-width: 981px) {
+      .hero-block {
+        grid-column: 1;
+        grid-row: 1;
+        min-height: clamp(420px, 66vh, 560px);
+        justify-content: center;
+      }
+      .workspace {
+        grid-column: 1;
+        grid-row: 2;
+      }
+      .stage-rail {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        position: sticky;
+        top: calc(var(--nav-h) + 28px);
       }
     }
 
-    .info-list {
-      display: grid;
-      gap: 16px;
-    }
-
-    .audit-card {
-      background: var(--surface-1);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 24px;
-    }
-
-    .audit-card-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      padding-bottom: 16px;
-      margin-bottom: 18px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .event-meta-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 12px;
-      margin-bottom: 18px;
-    }
-
-    @media (max-width: 520px) {
-      .event-meta-grid {
+    @media (max-width: 980px) {
+      .showcase-grid {
         grid-template-columns: 1fr;
+        gap: 32px;
       }
     }
 
-    .meta-cell {
-      padding: 12px;
-      border-radius: 10px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-    }
-
-    .meta-label {
-      display: block;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--text-dim);
-      margin-bottom: 4px;
-      text-transform: uppercase;
-    }
-
-    .meta-value {
-      font-family: var(--font-mono);
-      font-size: 12.5px;
-      color: var(--text-main);
-      word-break: break-word;
-    }
-
-    .diff-compare {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-
-    @media (max-width: 560px) {
-      .diff-compare {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .diff-box {
-      padding: 14px;
-      border-radius: 10px;
-      font-family: var(--font-mono);
-      font-size: 12.5px;
-      line-height: 1.65;
-    }
-
-    .diff-box--before {
-      background: rgba(239, 68, 68, 0.06);
-      border: 1px solid rgba(239, 68, 68, 0.24);
-    }
-
-    .diff-box--after {
-      background: rgba(34, 197, 94, 0.06);
-      border: 1px solid rgba(34, 197, 94, 0.24);
-    }
-
-    .diff-box-title {
-      display: block;
-      font-size: 11px;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      margin-bottom: 8px;
-    }
-
-    .diff-box--before .diff-box-title { color: #FCA5A5; }
-    .diff-box--after .diff-box-title { color: #86EFAC; }
-
-    /* SECTION 05: ML ANOMALY DETECTION */
-    .sequence-strip {
-      margin-top: 32px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-      padding: 16px 20px;
-      border-radius: var(--radius-md);
-      background: var(--surface-1);
-      border: 1px solid var(--border);
-    }
-
-    .seq-node {
-      padding: 7px 12px;
-      border-radius: 8px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: var(--text-main);
-    }
-
-    .seq-arrow {
-      color: var(--accent-soft);
-      font-family: var(--font-mono);
-      font-size: 13px;
-    }
-
-    .contrast-grid {
-      margin-top: 24px;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 20px;
-    }
-
-    @media (max-width: 820px) {
-      .contrast-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .activity-panel {
+    /* Sticky Right Visual Stage */
+    .stage-rail {
+      min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 12px;
     }
 
-    .activity-panel-head {
+    .network-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      max-height: 460px;
+      border-radius: var(--r-card);
+      background: var(--bg-navy);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    @media (max-width: 980px) {
+      .network-stage {
+        aspect-ratio: 16 / 10;
+        max-height: 290px;
+      }
+    }
+
+    .network-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .network-stage:not(.has-webgl) .network-canvas {
+      display: none;
+    }
+
+    .network-fallback {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      transition: opacity 320ms var(--ease);
+    }
+
+    .network-stage.has-webgl .network-fallback {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .stage-caption {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
       flex-wrap: wrap;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--text-secondary);
     }
 
-    .feature-tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 4px;
-    }
-
-    .feature-tag {
-      padding: 4px 9px;
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--border);
+    .stage-legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
       font-family: var(--font-mono);
-      font-size: 11.5px;
+      font-size: 11px;
       color: var(--text-muted);
     }
 
-    .threshold-bar-card {
-      margin-top: 20px;
-      padding: 20px 24px;
+    .dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      margin-right: 5px;
+      vertical-align: middle;
     }
+    .dot-blue { background: var(--accent-soft); }
+    .dot-amber { background: var(--amber); }
 
-    .threshold-scale {
-      margin-top: 14px;
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 8px;
-    }
-
-    @media (max-width: 720px) {
-      .threshold-scale {
-        grid-template-columns: 1fr 1fr;
-      }
-    }
-
-    .tier-cell {
-      padding: 10px 12px;
-      border-radius: 8px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-    }
-
-    .tier-range {
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: var(--text-main);
-      font-weight: 600;
-    }
-
-    .tier-label {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      margin-top: 2px;
-    }
-
-    /* SECTION 06: AI INVESTIGATION */
-    .phases-grid {
-      margin-top: 40px;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 18px;
-    }
-
-    @media (max-width: 900px) {
-      .phases-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .phase-card {
+    /* Hero Editorial Block */
+    .hero-block {
       display: flex;
       flex-direction: column;
-      gap: 16px;
-    }
-
-    .phase-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .phase-num {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--accent-soft);
-    }
-
-    .stage-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: 10px;
-    }
-
-    .stage-item {
-      display: flex;
       align-items: flex-start;
-      gap: 10px;
-      padding: 10px 12px;
-      border-radius: 9px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
+      padding-top: clamp(8px, 2vw, 24px);
     }
 
-    .stage-node-badge {
+    .hero-context {
       font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--accent-soft);
-      background: rgba(110, 150, 251, 0.12);
-      padding: 2px 7px;
-      border-radius: 5px;
-      flex-shrink: 0;
-      margin-top: 1px;
-    }
-
-    .stage-item strong {
-      display: block;
-      font-size: 13.5px;
-      color: var(--text-main);
-      font-weight: 500;
-    }
-
-    .stage-item span {
-      display: block;
       font-size: 12px;
       color: var(--text-muted);
-      margin-top: 2px;
+      margin-bottom: 16px;
     }
 
-    .claims-grid {
-      margin-top: 22px;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
+    .hero-title {
+      font-size: clamp(2.45rem, 4.7vw, 4rem);
+      line-height: 1.03;
+      letter-spacing: -0.04em;
+      font-weight: 600;
+      max-width: 12ch;
+      color: var(--text);
+    }
+
+    .hero-title span {
+      color: var(--accent-soft);
+    }
+
+    .hero-desc {
+      margin-top: 18px;
+      font-size: 16px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      max-width: 46ch;
+    }
+
+    .hero-actions {
+      margin-top: 28px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
       gap: 16px;
     }
 
-    @media (max-width: 820px) {
-      .claims-grid {
-        grid-template-columns: 1fr;
-      }
+    /* Interactive Workspace (Hairline Architecture, Zero Nested Cards) */
+    .workspace {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 40px;
+      scroll-margin-top: calc(var(--nav-h) + 20px);
     }
 
-    .grounding-callout {
-      margin-top: 18px;
-      padding: 16px 20px;
-      border-radius: var(--radius-sm);
-      background: rgba(110, 150, 251, 0.06);
-      border: 1px solid rgba(110, 150, 251, 0.2);
-      font-size: 14px;
-      color: var(--text-muted);
+    .ws-top {
+      padding-top: 28px;
+      border-top: 1px solid var(--border);
       display: flex;
-      flex-wrap: wrap;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .ws-top-bar {
+      display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 12px;
     }
 
-    /* SECTION 07: INTERACTIVE ROLES */
-    .roles-header-row {
+    .ws-heading {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+    }
+
+    .ws-role-controls {
       display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
       flex-wrap: wrap;
-      gap: 20px;
     }
 
     .role-tabs {
       display: inline-flex;
-      padding: 5px;
-      border-radius: 12px;
-      background: var(--surface-1);
-      border: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
       gap: 4px;
-      margin-top: 32px;
     }
 
     .role-tab {
-      padding: 10px 22px;
-      border-radius: 8px;
-      border: 1px solid transparent;
+      position: relative;
+      min-height: 36px;
+      padding: 0 12px;
       background: transparent;
-      color: var(--text-muted);
+      border: 0;
+      color: var(--text-secondary);
       font-family: var(--font-mono);
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 500;
-      transition: all 160ms var(--ease);
+      cursor: pointer;
+      transition: color 150ms var(--ease);
     }
 
-    .role-tab:hover {
-      color: var(--text-main);
-    }
+    .role-tab:hover { color: var(--text); }
 
     .role-tab[aria-selected="true"] {
-      background: linear-gradient(135deg, rgba(28, 43, 255, 0.35), rgba(110, 150, 251, 0.2));
-      border-color: var(--border-strong);
-      color: var(--text-main);
+      color: var(--text);
     }
 
-    .role-stage {
-      margin-top: 20px;
-      display: grid;
-      grid-template-columns: 1fr 1.08fr;
-      gap: 24px;
-      padding: 28px;
-      border-radius: var(--radius-lg);
-      background: var(--surface-1);
-      border: 1px solid var(--border);
-      min-height: 410px;
+    .role-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2px;
+      background: var(--accent);
     }
 
-    @media (max-width: 920px) {
-      .role-stage {
-        grid-template-columns: 1fr;
-        padding: 20px;
-      }
+    .role-summary {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      line-height: 1.5;
     }
 
-    .role-perm-list {
-      list-style: none;
-      margin: 18px 0 0 0;
-      padding: 0;
-      display: grid;
-      gap: 10px;
+    .role-summary strong {
+      color: var(--text);
+      font-weight: 500;
     }
 
-    .role-perm-item {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      font-size: 14px;
-      color: var(--text-muted);
-    }
-
-    .role-perm-icon {
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 11px;
-      flex-shrink: 0;
-      margin-top: 2px;
-    }
-
-    .role-perm-icon--allow {
-      background: rgba(34, 197, 94, 0.15);
-      color: #86EFAC;
-    }
-
-    .role-perm-icon--deny {
-      background: rgba(239, 68, 68, 0.14);
-      color: #FCA5A5;
-    }
-
-    .sim-ui {
-      border-radius: 12px;
-      background: #070910;
-      border: 1px solid var(--border);
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .sim-ui-bar {
-      display: flex;
+    .feedback-bar {
+      display: none;
       align-items: center;
       justify-content: space-between;
+      gap: 12px;
       padding: 10px 14px;
-      background: var(--surface-2);
-      border-bottom: 1px solid var(--border);
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--text-muted);
+      border-radius: var(--r-btn);
+      border: 1px solid var(--border);
+      background: var(--bg-navy);
+      font-size: 13px;
     }
 
-    .sim-ui-body {
-      display: grid;
-      grid-template-columns: 165px 1fr;
-      flex: 1;
-    }
+    .feedback-bar.is-visible { display: flex; }
+    .feedback-bar--info { border-color: var(--border-strong); color: var(--text); }
+    .feedback-bar--warn { border-color: var(--amber-border); color: var(--amber-text); }
+    .feedback-bar--error { border-color: var(--amber-border); color: var(--amber-text); }
 
-    @media (max-width: 580px) {
-      .sim-ui-body {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .sim-sidebar {
-      border-right: 1px solid var(--border);
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      background: rgba(10, 12, 20, 0.7);
-    }
-
-    @media (max-width: 580px) {
-      .sim-sidebar {
-        border-right: none;
-        border-bottom: 1px solid var(--border);
-        flex-direction: row;
-        flex-wrap: wrap;
-      }
-    }
-
-    .sim-nav-item {
-      padding: 7px 10px;
-      border-radius: 6px;
-      font-size: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-    }
-
-    .sim-nav-item--active {
-      background: rgba(110, 150, 251, 0.14);
-      color: var(--text-main);
-    }
-
-    .sim-nav-item--normal {
-      color: var(--text-muted);
-    }
-
-    .sim-nav-item--locked {
-      color: var(--text-dim);
-      opacity: 0.55;
-      text-decoration: line-through;
-    }
-
-    .sim-main {
-      padding: 16px;
+    /* Open Hairline Blocks */
+    .ws-block {
       display: flex;
       flex-direction: column;
       gap: 12px;
     }
 
-    .sim-activity-row {
-      padding: 10px 12px;
-      border-radius: 8px;
-      background: var(--surface-1);
-      border: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      font-size: 12.5px;
-    }
-
-    /* SECTION 08: DASHBOARD OVERVIEW */
-    .dash-frame {
-      margin-top: 36px;
-      padding: 24px;
-      border-radius: var(--radius-lg);
-      background: var(--surface-1);
-      border: 1px solid var(--border);
-    }
-
-    .dash-topbar {
+    .block-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 12px;
-      padding-bottom: 18px;
-      margin-bottom: 20px;
+      padding-bottom: 10px;
       border-bottom: 1px solid var(--border);
     }
 
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 14px;
-    }
-
-    @media (max-width: 860px) {
-      .kpi-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-
-    @media (max-width: 480px) {
-      .kpi-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .kpi-card {
-      padding: 18px;
-      border-radius: var(--radius-md);
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-    }
-
-    .kpi-label {
-      font-size: 12.5px;
-      color: var(--text-muted);
-      margin-bottom: 8px;
-    }
-
-    .kpi-value {
-      font-size: 28px;
+    .block-title {
+      font-size: 15px;
       font-weight: 600;
-      letter-spacing: -0.02em;
-      color: var(--text-main);
+      letter-spacing: -0.015em;
     }
 
-    .kpi-sub {
-      margin-top: 6px;
+    .block-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .block-tools {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .check-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    /* Hairline Document Rows */
+    .doc-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .doc-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+      transition: background-color 140ms var(--ease);
+    }
+
+    .doc-row.is-deleted {
+      opacity: 0.56;
+    }
+
+    .doc-info {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .doc-title-line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .doc-name {
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 34ch;
+    }
+
+    .doc-status-text {
       font-family: var(--font-mono);
       font-size: 11px;
-      color: var(--text-dim);
+      color: var(--text-secondary);
     }
 
-    .dash-split {
-      margin-top: 16px;
-      display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      gap: 14px;
+    .doc-status-text.is-published { color: var(--accent-soft); }
+    .doc-status-text.is-deleted-tag { color: var(--amber-text); }
+
+    .doc-meta-line {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
     }
 
-    @media (max-width: 860px) {
-      .dash-split {
-        grid-template-columns: 1fr;
+    .doc-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 600px) {
+      .doc-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+      }
+      .doc-actions {
+        width: 100%;
       }
     }
 
-    .dash-panel {
-      padding: 18px;
-      border-radius: var(--radius-md);
-      background: #070910;
-      border: 1px solid var(--border);
+    /* Hairline Audit Stream */
+    .audit-stream {
+      display: flex;
+      flex-direction: column;
+      max-height: 290px;
+      overflow-y: auto;
     }
 
-    .dash-panel-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
-    }
-
-    .dash-row {
-      padding: 10px 0;
-      border-top: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+    .audit-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
       gap: 12px;
+      align-items: baseline;
+      padding: 10px 4px;
+      border-bottom: 1px solid var(--border);
       font-size: 13px;
     }
 
-    .severity-bars {
-      display: grid;
-      gap: 10px;
-      margin-bottom: 16px;
+    .audit-row.is-new {
+      background: rgba(79, 124, 254, 0.06);
     }
 
-    .sev-row {
-      display: grid;
-      grid-template-columns: 78px 1fr 34px;
-      align-items: center;
-      gap: 10px;
-      font-family: var(--font-mono);
-      font-size: 11.5px;
+    .audit-row.is-anomaly {
+      background: rgba(245, 158, 11, 0.06);
     }
 
-    .sev-track {
-      height: 7px;
-      border-radius: 999px;
-      background: var(--surface-2);
-      overflow: hidden;
-    }
-
-    .sev-fill {
-      height: 100%;
-      border-radius: 999px;
-    }
-
-    /* SECTION 09: CLOSING & STACK */
-    .closing-box {
-      padding: clamp(28px, 4vw, 48px);
-      border-radius: var(--radius-lg);
-      background: linear-gradient(135deg, rgba(18, 19, 26, 0.96), rgba(10, 12, 20, 0.98));
-      border: 1px solid var(--border-strong);
-    }
-
-    .stack-grid {
-      margin-top: 30px;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-      gap: 12px;
-    }
-
-    .stack-item {
-      padding: 14px 16px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.025);
-      border: 1px solid var(--border);
-    }
-
-    .stack-item strong {
-      display: block;
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--text-main);
-    }
-
-    .stack-item span {
-      display: block;
+    .audit-action {
       font-family: var(--font-mono);
       font-size: 11px;
-      color: var(--text-muted);
-      margin-top: 4px;
+      color: var(--accent-soft);
+      min-width: 84px;
     }
 
-    /* Footer */
+    .audit-row.is-anomaly .audit-action {
+      color: var(--amber-text);
+    }
+
+    .audit-main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .audit-resource {
+      color: var(--text);
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .audit-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .audit-time {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 560px) {
+      .audit-row {
+        grid-template-columns: 1fr auto;
+      }
+      .audit-action { grid-column: 1 / -1; }
+    }
+
+    .restricted-note {
+      padding: 18px 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    /* Anomaly & Incident Section */
+    .timeline-svg-wrap {
+      padding: 12px 0 4px;
+    }
+
+    .alert-strip {
+      padding: 14px 16px;
+      border-radius: var(--r-card);
+      border: 1px solid var(--amber-border);
+      background: rgba(245, 158, 11, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .alert-strip-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .alert-strip p {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .evidence-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .evidence-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .findings-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .finding-row {
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .finding-row p {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    .inv-progress {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Reference-Led Architectural Contrast Sheet for Closing Band */
+    .closing-sheet {
+      background: var(--paper);
+      color: var(--paper-ink);
+      border-top-left-radius: 28px;
+      border-top-right-radius: 28px;
+      padding-block: clamp(48px, 7vw, 84px);
+    }
+
+    .closing-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 24px;
+    }
+
+    .closing-inner h2 {
+      font-size: clamp(1.75rem, 3vw, 2.4rem);
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+    }
+
+    .closing-inner p {
+      margin-top: 8px;
+      color: var(--paper-muted);
+      max-width: 50ch;
+      font-size: 15px;
+    }
+
     .site-footer {
-      border-top: 1px solid var(--border);
-      padding-block: 36px;
-      background: #040509;
+      background: var(--paper);
+      color: var(--paper-muted);
+      border-top: 1px solid var(--paper-line);
+      padding-block: 20px;
     }
 
     .footer-inner {
@@ -1419,88 +839,98 @@
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 18px;
+      gap: 12px;
       font-size: 13px;
-      color: var(--text-muted);
     }
 
-    /* Subtle reveal animation (progressive enhancement only) */
-    html.js-reveal .reveal {
-      opacity: 0;
-      transform: translateY(14px);
-      transition: opacity 500ms var(--ease), transform 500ms var(--ease);
+    /* Accessible Modal Dialogs */
+    dialog.demo-dialog {
+      width: min(480px, calc(100vw - 28px));
+      padding: 0;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--r-dialog);
+      background: var(--bg-navy);
+      color: var(--text);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
     }
 
-    html.js-reveal .reveal.is-visible {
-      opacity: 1;
-      transform: translateY(0);
+    dialog.demo-dialog::backdrop {
+      background: rgba(6, 10, 20, 0.78);
+    }
+
+    .dialog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dialog-head h3 { font-size: 15.5px; font-weight: 600; }
+
+    .dialog-body {
+      padding: 18px 20px;
+      display: grid;
+      gap: 14px;
+      font-size: 13.5px;
+    }
+
+    .dialog-foot {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .field-group { display: grid; gap: 6px; }
+    .field-group label { font-size: 12.5px; color: var(--text-secondary); font-weight: 500; }
+    .field-input {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: var(--r-btn);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13.5px;
+    }
+    .field-input:focus { border-color: var(--accent); outline: none; }
+
+    .file-drop {
+      padding: 12px;
+      border-radius: var(--r-btn);
+      border: 1px dashed var(--border-strong);
+      background: rgba(79, 124, 254, 0.05);
+      display: grid;
+      gap: 8px;
     }
 
     @media (prefers-reduced-motion: reduce) {
-      html {
-        scroll-behavior: auto;
-      }
-      .pulse-ring,
-      .data-packet {
-        animation: none !important;
-      }
-      html.js-reveal .reveal {
-        opacity: 1 !important;
-        transform: none !important;
-        transition: none !important;
-      }
-      .btn {
-        transition: none !important;
-      }
+      html { scroll-behavior: auto; }
+      .btn, .network-fallback, .doc-row, .role-tab, .nav-links a { transition: none !important; }
     }
   </style>
-  <script>
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      document.documentElement.classList.add('js-reveal');
-    }
-  </script>
 </head>
 <body>
-  <div class="page-backdrop" aria-hidden="true"></div>
-
-  <!-- Navigation Header -->
   <header class="site-header">
     <div class="container nav-inner">
-      <a href="#hero" class="brand" aria-label="Audit Logger Home">
-        <span class="brand-mark" aria-hidden="true">
-          <!-- Faithful vector replica of frontend/public/logo.png -->
-          <svg viewBox="0 0 64 64" width="22" height="22" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M32 7L10 55H21.5L32 31L39.5 47.5H50.5L32 7Z" fill="#4F7CFE" />
-            <circle cx="40.5" cy="38.5" r="5.5" fill="#1C2BFF" />
-            <rect x="33" y="46" width="23" height="9" fill="#6E96FB" />
-          </svg>
-        </span>
+      <a href="#top" class="brand" aria-label="Audit Logger Home">
+        <svg viewBox="0 0 64 64" width="20" height="20" fill="none" aria-hidden="true">
+          <path d="M32 7L10 55H21.5L32 31L39.5 47.5H50.5L32 7Z" fill="#4F7CFE" />
+          <circle cx="40.5" cy="38.5" r="5.5" fill="#6E96FB" />
+          <rect x="33" y="46" width="23" height="9" fill="#6E96FB" />
+        </svg>
         <span>Audit Logger</span>
       </a>
 
       <nav aria-label="Primary Navigation">
         <ul class="nav-links">
-          <li><a href="#problem">Problem</a></li>
-          <li><a href="#how-it-works">Architecture</a></li>
-          <li><a href="#audit-logging">Audit Trail</a></li>
-          <li><a href="#ml-detection">ML Detection</a></li>
-          <li><a href="#ai-investigation">AI Investigation</a></li>
-          <li><a href="#roles">User Roles</a></li>
-          <li><a href="#dashboard-preview">Dashboard</a></li>
+          <li><a href="#workspace">Workspace</a></li>
+          <li><a href="#closing">Repository</a></li>
         </ul>
       </nav>
-
-      <div class="nav-actions nav-actions-desktop">
-        <a
-          href="https://github.com/Santhu7718/Audit-logger"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="btn btn-secondary btn-sm"
-        >
-          GitHub
-        </a>
-        <a href="#how-it-works" class="btn btn-primary btn-sm">Explore Architecture</a>
-      </div>
 
       <button
         type="button"
@@ -1510,7 +940,7 @@
         aria-controls="mobileMenu"
         aria-label="Toggle navigation menu"
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <line x1="3" y1="7" x2="21" y2="7"></line>
           <line x1="3" y1="12" x2="21" y2="12"></line>
           <line x1="3" y1="17" x2="21" y2="17"></line>
@@ -1520,816 +950,264 @@
 
     <div class="mobile-menu" id="mobileMenu" hidden>
       <ul>
-        <li><a href="#problem">The Problem</a></li>
-        <li><a href="#how-it-works">How It Works</a></li>
-        <li><a href="#audit-logging">Audit Logging</a></li>
-        <li><a href="#ml-detection">ML Anomaly Detection</a></li>
-        <li><a href="#ai-investigation">AI Investigation</a></li>
-        <li><a href="#roles">Explore by User Role</a></li>
-        <li><a href="#dashboard-preview">Security Dashboard</a></li>
+        <li><a href="#workspace">Workspace</a></li>
+        <li><a href="#closing">Repository</a></li>
       </ul>
-      <div style="display:flex; gap:10px; flex-wrap:wrap;">
-        <a href="https://github.com/Santhu7718/Audit-logger" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">GitHub Repository</a>
-        <a href="#roles" class="btn btn-primary btn-sm">Try Role Explorer</a>
-      </div>
     </div>
   </header>
 
-  <main>
-    <!-- SECTION 01 — HERO -->
-    <section id="hero">
-      <div class="container hero-grid">
-        <div>
-          <div class="section-eyebrow">Project Showcase &amp; Architecture Walkthrough</div>
-          <h1 class="hero-title"><span>Every action leaves a trace.</span></h1>
-          <p class="hero-subtitle">Understand what happened. Detect what matters. Investigate with evidence.</p>
+  <main id="top">
+    <section class="showcase-band" aria-label="Audit Logger Interactive Showcase">
+      <div class="container showcase-grid">
+        <!-- A. Editorial Hero -->
+        <div class="hero-block" id="hero">
+          <p class="hero-context">Interactive simulation · Runs locally in your browser</p>
+          <h1 class="hero-title">Every action leaves <span>a trace.</span></h1>
           <p class="hero-desc">
-            Audit Logger brings audit logging, machine learning anomaly detection, and AI-assisted incident investigation together to provide visibility into important system activity.
+            Switch between application roles, manage sample documents, watch mutations enter the audit stream, and follow unusual behaviour into an evidence-based investigation.
           </p>
-
-          <div class="hero-capabilities" aria-label="Core capabilities">
-            <span class="capability-chip"><span class="capability-dot" aria-hidden="true"></span>Audit Integrity</span>
-            <span class="capability-chip"><span class="capability-dot" aria-hidden="true"></span>Anomaly Detection</span>
-            <span class="capability-chip"><span class="capability-dot" aria-hidden="true"></span>AI Investigation</span>
-          </div>
-
-          <div class="hero-ctas">
-            <a href="#how-it-works" class="btn btn-primary">Explore How It Works</a>
-            <a href="#roles" class="btn btn-secondary">Explore User Roles</a>
+          <div class="hero-actions">
+            <a href="#workspace" class="btn btn-primary btn-lg">Enter workspace</a>
           </div>
         </div>
 
-        <div class="hero-visual" aria-label="Abstract security telemetry diagram (illustrative flow)">
-          <div class="hero-visual-header">
-            <span class="hero-visual-title">Security Event Telemetry</span>
-            <span class="demo-badge">ILLUSTRATIVE FLOW</span>
-          </div>
-
-          <svg class="flow-svg" viewBox="0 0 520 380" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Connected workflow from activity events to audit trail, anomaly detection, and AI investigation">
-            <defs>
-              <linearGradient id="flowBlue" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#1C2BFF" />
-                <stop offset="100%" stop-color="#6E96FB" />
-              </linearGradient>
-            </defs>
-
-            <!-- Background subtle grid lines -->
-            <path d="M20 75H500M20 155H500M20 235H500M20 315H500" stroke="rgba(255,255,255,0.04)" stroke-width="1" />
-
-            <!-- Connection paths -->
-            <path d="M135 66 C185 66, 175 130, 225 130" stroke="rgba(110,150,251,0.35)" stroke-width="1.5" />
-            <path d="M135 140 C180 140, 180 130, 225 130" stroke="rgba(110,150,251,0.35)" stroke-width="1.5" />
-            <path d="M135 214 C185 214, 175 130, 225 130" stroke="rgba(245,158,11,0.45)" stroke-width="1.5" />
-
-            <path class="data-packet" d="M225 130 L325 130" stroke="#6E96FB" stroke-width="2" stroke-dasharray="6 6" />
-            <path class="data-packet" d="M385 162 L385 215" stroke="#F59E0B" stroke-width="2" stroke-dasharray="5 5" />
-            <path class="data-packet" d="M320 260 L215 295" stroke="#6E96FB" stroke-width="2" stroke-dasharray="6 6" />
-
-            <!-- Input activity nodes -->
-            <g>
-              <rect x="20" y="42" width="115" height="48" rx="10" fill="#12131A" stroke="rgba(255,255,255,0.12)" />
-              <circle cx="38" cy="66" r="4" fill="#22C55E" />
-              <text x="50" y="62" fill="#FFFFFF" font-family="Geist Mono, monospace" font-size="11">DOC UPDATE</text>
-              <text x="50" y="77" fill="#A7ADBE" font-family="Geist Mono, monospace" font-size="10">ACTOR: USER</text>
-            </g>
-
-            <g>
-              <rect x="20" y="116" width="115" height="48" rx="10" fill="#12131A" stroke="rgba(255,255,255,0.12)" />
-              <circle cx="38" cy="140" r="4" fill="#6E96FB" />
-              <text x="50" y="136" fill="#FFFFFF" font-family="Geist Mono, monospace" font-size="11">ROLE CHANGE</text>
-              <text x="50" y="151" fill="#A7ADBE" font-family="Geist Mono, monospace" font-size="10">ACTOR: ADMIN</text>
-            </g>
-
-            <g>
-              <rect x="20" y="190" width="115" height="48" rx="10" fill="#12131A" stroke="rgba(245,158,11,0.45)" />
-              <circle cx="38" cy="214" r="4" fill="#F59E0B" />
-              <text x="50" y="210" fill="#FCD34D" font-family="Geist Mono, monospace" font-size="11">BURST DELETE</text>
-              <text x="50" y="225" fill="#A7ADBE" font-family="Geist Mono, monospace" font-size="10">OFF-HOURS</text>
-            </g>
-
-            <!-- Audit Stream Box -->
-            <g>
-              <rect x="225" y="92" width="102" height="76" rx="12" fill="#0A0C14" stroke="rgba(110,150,251,0.4)" />
-              <text x="276" y="122" text-anchor="middle" fill="#6E96FB" font-family="Geist Mono, monospace" font-size="10">APPEND-ONLY</text>
-              <text x="276" y="140" text-anchor="middle" fill="#FFFFFF" font-family="Geist, sans-serif" font-size="13" font-weight="600">Audit Log</text>
-              <text x="276" y="156" text-anchor="middle" fill="#A7ADBE" font-family="Geist Mono, monospace" font-size="9">JSONB DIFF</text>
-            </g>
-
-            <!-- Anomaly Node -->
-            <g>
-              <rect x="325" y="92" width="175" height="70" rx="12" fill="#12131A" stroke="rgba(245,158,11,0.45)" />
-              <circle class="pulse-ring" cx="348" cy="118" r="10" stroke="#F59E0B" stroke-width="1.5" />
-              <circle cx="348" cy="118" r="4.5" fill="#F59E0B" />
-              <text x="366" y="121" fill="#FCD34D" font-family="Geist Mono, monospace" font-size="11">ML ANOMALY SIGNAL</text>
-              <text x="342" y="144" fill="#A7ADBE" font-family="Geist Mono, monospace" font-size="10">Isolation Forest · 12D Vector</text>
-            </g>
-
-            <!-- Incident Node -->
-            <g>
-              <rect x="320" y="215" width="180" height="72" rx="12" fill="#12131A" stroke="rgba(239,68,68,0.45)" />
-              <circle cx="342" cy="240" r="4.5" fill="#EF4444" />
-              <text x="355" y="244" fill="#FCA5A5" font-family="Geist Mono, monospace" font-size="11">INCIDENT CREATED</text>
-              <text x="336" y="267" fill="#A7ADBE" font-family="Geist Mono, monospace" font-size="10">Correlated Evidence Set</text>
-            </g>
-
-            <!-- Investigation Output -->
-            <g>
-              <rect x="20" y="268" width="215" height="84" rx="12" fill="url(#flowBlue)" fill-opacity="0.16" stroke="rgba(110,150,251,0.55)" />
-              <text x="36" y="294" fill="#6E96FB" font-family="Geist Mono, monospace" font-size="10">LANGGRAPH · 9 STAGES</text>
-              <text x="36" y="315" fill="#FFFFFF" font-family="Geist, sans-serif" font-size="14" font-weight="600">Verified Investigation</text>
-              <text x="36" y="335" fill="#A7ADBE" font-family="Geist Mono, monospace" font-size="10">Evidence-Grounded Report</text>
-            </g>
-          </svg>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION 02 — THE PROBLEM -->
-    <section id="problem">
-      <div class="container">
-        <div class="reveal">
-          <div class="section-eyebrow">01 / The Problem</div>
-          <h2 class="section-title section-title--wide">Knowing what happened should never be a guessing game.</h2>
-          <p class="section-lead">
-            Application activity grows quickly across documents, user accounts, and administrative endpoints. Without structured audit trails and analytical triage, answering straightforward security questions becomes slow and unreliable.
-          </p>
-        </div>
-
-        <div class="problem-grid reveal">
-          <article class="card problem-card">
-            <span class="problem-index">01 / VISIBILITY GAP</span>
-            <h3 class="card-title">Important actions occur across surfaces</h3>
-            <p class="card-text">Document edits, role updates, account suspensions, and attachment changes happen across multiple routes and need one consistent record.</p>
-          </article>
-
-          <article class="card problem-card">
-            <span class="problem-index">02 / ATTRIBUTION</span>
-            <h3 class="card-title">Understanding who acted is difficult</h3>
-            <p class="card-text">Without capturing actor snapshots, role context, IP addresses, and request correlation IDs, reconstructing accountability after an incident is error-prone.</p>
-          </article>
-
-          <article class="card problem-card">
-            <span class="problem-index">03 / BLIND SPOTS</span>
-            <h3 class="card-title">Unexpected activity goes unnoticed</h3>
-            <p class="card-text">Concentrated deletions, off-hours bursts, or unexpected privilege mutations rarely stand out in raw chronological logs alone.</p>
-          </article>
-
-          <article class="card problem-card problem-card--wide">
-            <span class="problem-index">04 / EVIDENCE INTEGRITY</span>
-            <h3 class="card-title">Investigations require reliable evidence</h3>
-            <p class="card-text">If audit logs can be altered or silently deleted, or if AI reasoning is unverified against underlying records, responders cannot trust conclusions.</p>
-          </article>
-
-          <article class="card problem-card problem-card--wide">
-            <span class="problem-index">05 / MANUAL CORRELATION</span>
-            <h3 class="card-title">Connecting events manually takes time</h3>
-            <p class="card-text">Correlating actor timelines, state diffs, and anomaly windows across separate tools delays triage when teams need clarity quickly.</p>
-          </article>
-        </div>
-
-        <div class="conclusion-bar reveal">
-          <p>Audit Logger connects activity records, anomaly detection, and investigation into one workflow.</p>
-          <a href="#how-it-works" class="btn btn-secondary btn-sm">See the Architecture</a>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION 03 — HOW THE SYSTEM WORKS -->
-    <section id="how-it-works">
-      <div class="container">
-        <div class="reveal">
-          <div class="section-eyebrow">02 / How The System Works</div>
-          <h2 class="section-title section-title--wide">From an ordinary action to an investigated incident.</h2>
-          <p class="section-lead">
-            Audit Logger coordinates five specialized services so everyday document and identity actions move cleanly from verified persistence through behavioral scoring and operator-initiated AI investigation.
-          </p>
-        </div>
-
-        <div class="pipeline-flow reveal" aria-label="End-to-end system flow diagram">
-          <div class="pipeline-track">
-            <div class="pipeline-step">
-              <div class="pipeline-step-num"><span>STEP 01</span><span>→</span></div>
-              <div class="pipeline-step-label">User Activity</div>
-              <div class="pipeline-step-sub">Document edits, attachments, account lifecycle, or role mutations</div>
-            </div>
-            <div class="pipeline-step">
-              <div class="pipeline-step-num"><span>STEP 02</span><span>→</span></div>
-              <div class="pipeline-step-label">Express Backend</div>
-              <div class="pipeline-step-sub">Verifies JWT identity, active status, RBAC, and Zod request schemas</div>
-            </div>
-            <div class="pipeline-step">
-              <div class="pipeline-step-num"><span>STEP 03</span><span>→</span></div>
-              <div class="pipeline-step-label">Audit Logging</div>
-              <div class="pipeline-step-sub">Transactional RPCs write snapshots, deltas, and correlation IDs</div>
-            </div>
-            <div class="pipeline-step">
-              <div class="pipeline-step-num"><span>STEP 04</span><span>→</span></div>
-              <div class="pipeline-step-label">Supabase PostgreSQL</div>
-              <div class="pipeline-step-sub">Persists append-only logs, tables, and ML ingestion queues under RLS</div>
-            </div>
-            <div class="pipeline-step pipeline-step--highlight">
-              <div class="pipeline-step-num"><span>STEP 05</span><span>→</span></div>
-              <div class="pipeline-step-label">ML Anomaly Detection</div>
-              <div class="pipeline-step-sub">FastAPI extracts 12D hourly vectors and runs Isolation Forest scoring</div>
-            </div>
-            <div class="pipeline-step pipeline-step--highlight">
-              <div class="pipeline-step-num"><span>STEP 06</span><span>→</span></div>
-              <div class="pipeline-step-label">Security Incident</div>
-              <div class="pipeline-step-sub">Anomalies escalate into tracked incidents with linked evidence</div>
-            </div>
-            <div class="pipeline-step pipeline-step--highlight">
-              <div class="pipeline-step-num"><span>STEP 07</span><span>→</span></div>
-              <div class="pipeline-step-label">AI Investigation</div>
-              <div class="pipeline-step-sub">Operator initiates LangGraph 9-node verification and Groq reasoning</div>
-            </div>
-            <div class="pipeline-step pipeline-step--highlight">
-              <div class="pipeline-step-num"><span>STEP 08</span><span>✓</span></div>
-              <div class="pipeline-step-label">Investigation Report</div>
-              <div class="pipeline-step-sub">Versioned findings, root cause, indicators, and remediation steps</div>
+        <!-- Right Rail: State-Driven Three.js Activity Network -->
+        <aside class="stage-rail" aria-label="Live Activity Network Visualization">
+          <div class="network-stage" id="networkStage" role="img" aria-label="Three.js activity network reflecting live document events, anomalies, incidents, and investigation evidence links">
+            <canvas class="network-canvas" id="networkCanvas" aria-hidden="true"></canvas>
+            <div class="network-fallback" aria-hidden="true">
+              <svg id="fallbackNetworkSvg" viewBox="0 0 360 270" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="180" cy="135" r="90" stroke="rgba(110,150,251,0.18)" stroke-width="1" />
+                <circle cx="180" cy="135" r="52" stroke="rgba(110,150,251,0.12)" stroke-width="1" stroke-dasharray="3 4" />
+                <g id="fallbackEdges" stroke="rgba(110,150,251,0.34)" stroke-width="1.2">
+                  <line x1="180" y1="135" x2="105" y2="95" />
+                  <line x1="180" y1="135" x2="245" y2="88" />
+                  <line x1="180" y1="135" x2="232" y2="195" />
+                </g>
+                <g id="fallbackNodes">
+                  <circle cx="105" cy="95" r="4.5" fill="#6E96FB" />
+                  <circle cx="245" cy="88" r="4.5" fill="#6E96FB" />
+                  <circle cx="232" cy="195" r="4.5" fill="#6E96FB" />
+                </g>
+                <circle cx="180" cy="135" r="9" fill="#4F7CFE" />
+              </svg>
             </div>
           </div>
-        </div>
+          <div class="stage-caption">
+            <span class="mono tabular" id="networkCaption">Baseline steady · 3 documents · 3 events</span>
+            <span class="stage-legend">
+              <span><i class="dot dot-blue"></i>Normal activity</span>
+              <span><i class="dot dot-amber"></i>Simulated anomaly</span>
+            </span>
+          </div>
+        </aside>
 
-        <div class="arch-grid reveal">
-          <div class="card arch-card">
-            <span class="arch-tech">React 18 · Vite</span>
-            <h3 class="card-title" style="font-size:17px;">Frontend</h3>
-            <p class="card-text" style="font-size:14px;">Provides the role-scoped web interface and communicates with the Express backend over REST and SSE.</p>
-          </div>
-          <div class="card arch-card">
-            <span class="arch-tech">Node.js · Express</span>
-            <h3 class="card-title" style="font-size:17px;">Express Backend</h3>
-            <p class="card-text" style="font-size:14px;">Handles API requests, Supabase JWT authentication, RBAC authorization, business logic, and audit coordination.</p>
-          </div>
-          <div class="card arch-card">
-            <span class="arch-tech">PostgreSQL · RLS</span>
-            <h3 class="card-title" style="font-size:17px;">Supabase PostgreSQL</h3>
-            <p class="card-text" style="font-size:14px;">Stores application data, append-only audit records, incidents, evidence, and reports under row-level access controls.</p>
-          </div>
-          <div class="card arch-card">
-            <span class="arch-tech">Python · FastAPI</span>
-            <h3 class="card-title" style="font-size:17px;">FastAPI ML Service</h3>
-            <p class="card-text" style="font-size:14px;">Extracts 12-dimensional behavioral features and detects outliers using the Isolation Forest pipeline.</p>
-          </div>
-          <div class="card arch-card">
-            <span class="arch-tech">LangGraph · Groq</span>
-            <h3 class="card-title" style="font-size:17px;">LangGraph Investigation</h3>
-            <p class="card-text" style="font-size:14px;">Coordinates evidence collection, normalization, verification checks, AI reasoning, and report generation.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION 04 — AUDIT LOGGING -->
-    <section id="audit-logging">
-      <div class="container">
-        <div class="reveal">
-          <div class="section-eyebrow">03 / Audit Logging</div>
-          <h2 class="section-title section-title--wide">Every important change. A traceable history.</h2>
-        </div>
-
-        <div class="split-layout reveal">
-          <div class="info-list">
-            <div class="card">
-              <h3 class="card-title">Atomic Persistence with Context</h3>
-              <p class="card-text">
-                Document actions execute through transactional database RPCs (<span class="mono" style="font-size:13px; color:#D7DEF0;">create_document_with_audit</span>, <span class="mono" style="font-size:13px; color:#D7DEF0;">update_document_with_audit</span>, <span class="mono" style="font-size:13px; color:#D7DEF0;">delete_document_with_audit</span>) that persist the document mutation, increment <span class="mono" style="font-size:13px; color:#D7DEF0;">document_versions</span>, and write the audit record together.
-              </p>
-            </div>
-            <div class="card">
-              <h3 class="card-title">Append-Only Audit Protection</h3>
-              <p class="card-text">
-                In PostgreSQL, the <span class="mono" style="font-size:13px; color:#D7DEF0;">audit_logs</span> table is protected by trigger <span class="mono" style="font-size:13px; color:#D7DEF0;">trg_audit_logs_immutable</span> (<span class="mono" style="font-size:13px; color:#D7DEF0;">BEFORE UPDATE OR DELETE</span>), which raises an exception prohibiting modifications or deletions, alongside RLS policies restricting <span class="mono" style="font-size:13px; color:#D7DEF0;">log_audit_event</span> execution away from ordinary browser clients.
-              </p>
-            </div>
-            <div class="card">
-              <h3 class="card-title">Full Before &amp; After Snapshots</h3>
-              <p class="card-text">
-                Events preserve <span class="mono" style="font-size:13px; color:#D7DEF0;">old_data</span> and <span class="mono" style="font-size:13px; color:#D7DEF0;">new_data</span> JSONB payloads, actor email/role snapshots, IP address, user agent, and request correlation IDs across 12 tracked system actions.
-              </p>
-            </div>
-          </div>
-
-          <div class="audit-card" aria-label="Simulated audit log event">
-            <div class="audit-card-head">
-              <div>
-                <div style="font-weight:600; font-size:16px; color:#fff;">Simulated Audit Record</div>
-                <div style="font-size:12.5px; color:var(--text-muted); margin-top:2px;">Document status transition with structured diff</div>
+        <!-- B–E. Interactive Workspace -->
+        <div class="workspace" id="workspace">
+            <div class="ws-top">
+              <div class="ws-top-bar">
+                <h2 class="ws-heading">Interactive workspace</h2>
+                <div class="ws-role-controls">
+                  <div class="role-tabs" role="tablist" aria-label="Simulated role">
+                    <button type="button" class="role-tab" role="tab" id="tab-ADMIN" aria-selected="true" data-role="ADMIN">ADMIN</button>
+                    <button type="button" class="role-tab" role="tab" id="tab-AUDITOR" aria-selected="false" data-role="AUDITOR">AUDITOR</button>
+                    <button type="button" class="role-tab" role="tab" id="tab-USER" aria-selected="false" data-role="USER">USER</button>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" id="resetDemoBtn">Reset demo</button>
+                </div>
               </div>
-              <span class="demo-badge">DEMO DATA — ILLUSTRATIVE EVENT</span>
-            </div>
-
-            <div class="event-meta-grid">
-              <div class="meta-cell">
-                <span class="meta-label">Actor Snapshot</span>
-                <span class="meta-value">Demo Operator [AUDITOR]</span>
-              </div>
-              <div class="meta-cell">
-                <span class="meta-label">Action</span>
-                <span class="meta-value" style="color:#6E96FB;">UPDATE</span>
-              </div>
-              <div class="meta-cell">
-                <span class="meta-label">Resource</span>
-                <span class="meta-value">documents · doc-demo-9f4a</span>
-              </div>
-              <div class="meta-cell">
-                <span class="meta-label">Timestamp (UTC)</span>
-                <span class="meta-value tabular">2026-11-26T09:14:22Z</span>
-              </div>
-              <div class="meta-cell" style="grid-column: 1 / -1;">
-                <span class="meta-label">Event &amp; Correlation Identifiers</span>
-                <span class="meta-value">event_id: evt-demo-49213fe5 · correlation_id: corr-demo-afa9758d</span>
+              <p class="role-summary" id="roleSummaryBar"></p>
+              <div class="feedback-bar" id="feedbackBar" role="status" aria-live="polite">
+                <span id="feedbackText"></span>
+                <button type="button" class="btn btn-ghost btn-sm" id="feedbackClose" aria-label="Dismiss message">Dismiss</button>
               </div>
             </div>
 
-            <div class="diff-compare">
-              <div class="diff-box diff-box--before">
-                <span class="diff-box-title">Previous Value (old_data)</span>
-                <div>title: "Q3 Access Policy"</div>
-                <div>document_status: <strong style="color:#FCA5A5;">DRAFT</strong></div>
-                <div>version: 2</div>
-              </div>
-              <div class="diff-box diff-box--after">
-                <span class="diff-box-title">Updated Value (new_data)</span>
-                <div>title: "Q3 Access Policy"</div>
-                <div>document_status: <strong style="color:#86EFAC;">PUBLISHED</strong></div>
-                <div>version: 3</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION 05 — ML ANOMALY DETECTION -->
-    <section id="ml-detection">
-      <div class="container">
-        <div class="reveal">
-          <div class="section-eyebrow">04 / Machine Learning Detection</div>
-          <h2 class="section-title section-title--wide">Not every unusual action should go unnoticed.</h2>
-          <p class="section-lead">
-            The Python FastAPI ML service groups queued audit events into 1-hour sliding windows per actor, computes a 12-dimensional behavioral feature vector, evaluates it with scikit-learn's Isolation Forest, and calibrates raw model output into a continuous <span class="mono" style="font-size:14px; color:#D7DEF0;">[0.0, 1.0]</span> anomaly score.
-          </p>
-        </div>
-
-        <div class="sequence-strip reveal" aria-label="ML detection sequence">
-          <span class="seq-node">Activity Data</span>
-          <span class="seq-arrow" aria-hidden="true">→</span>
-          <span class="seq-node">Feature Extraction (12D)</span>
-          <span class="seq-arrow" aria-hidden="true">→</span>
-          <span class="seq-node">Isolation Forest</span>
-          <span class="seq-arrow" aria-hidden="true">→</span>
-          <span class="seq-node">Anomaly Score</span>
-          <span class="seq-arrow" aria-hidden="true">→</span>
-          <span class="seq-node">Threshold Evaluation</span>
-          <span class="seq-arrow" aria-hidden="true">→</span>
-          <span class="seq-node" style="border-color:rgba(110,150,251,0.4); color:#6E96FB;">Incident Escalation</span>
-        </div>
-
-        <div class="contrast-grid reveal">
-          <div class="card activity-panel">
-            <div class="activity-panel-head">
-              <div>
-                <h3 class="card-title">Normal Activity</h3>
-                <p style="font-size:13px; color:var(--text-muted);">Routine workspace operations</p>
-              </div>
-              <span class="demo-badge">DEMO DATA · NORMAL</span>
-            </div>
-            <p class="card-text">
-              Regular daytime document authoring with low action volume, expected read/update balance, zero security mutations, and single-IP session stability.
-            </p>
-            <svg viewBox="0 0 420 96" width="100%" height="96" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Illustrative normal activity bar timeline">
-              <rect x="0" y="0" width="420" height="96" rx="10" fill="#070910" stroke="rgba(255,255,255,0.08)" />
-              <text x="14" y="22" fill="#A7ADBE" font-family="Geist Mono, monospace" font-size="10">HOURLY ACTION PATTERN (ILLUSTRATIVE)</text>
-              <rect x="18" y="54" width="22" height="24" rx="3" fill="#22C55E" fill-opacity="0.65" />
-              <rect x="52" y="48" width="22" height="30" rx="3" fill="#22C55E" fill-opacity="0.65" />
-              <rect x="86" y="58" width="22" height="20" rx="3" fill="#22C55E" fill-opacity="0.65" />
-              <rect x="120" y="46" width="22" height="32" rx="3" fill="#22C55E" fill-opacity="0.65" />
-              <rect x="154" y="52" width="22" height="26" rx="3" fill="#22C55E" fill-opacity="0.65" />
-              <rect x="188" y="60" width="22" height="18" rx="3" fill="#22C55E" fill-opacity="0.65" />
-              <text x="236" y="52" fill="#86EFAC" font-family="Geist Mono, monospace" font-size="11">Illustrative score: 0.18</text>
-              <text x="236" y="70" fill="#A7ADBE" font-family="Geist Mono, monospace" font-size="10">Below 0.40 threshold (Normal)</text>
-            </svg>
-            <div class="feature-tags" aria-label="Verified behavioral indicators">
-              <span class="feature-tag">total_actions: normal</span>
-              <span class="feature-tag">security_mutation_count: 0</span>
-              <span class="feature-tag">off_hours_ratio: 0.0</span>
-            </div>
-          </div>
-
-          <div class="card activity-panel" style="border-color: rgba(245, 158, 11, 0.28);">
-            <div class="activity-panel-head">
-              <div>
-                <h3 class="card-title">Unusual Activity</h3>
-                <p style="font-size:13px; color:var(--text-muted);">Concentrated high-risk deviation</p>
-              </div>
-              <span class="demo-badge demo-badge--warn">EXAMPLE ANOMALY · HIGH / CRITICAL</span>
-            </div>
-            <p class="card-text">
-              Sudden concentration of deletions or privileged security mutations (such as role changes or suspensions), elevated off-hours activity, or compressed inter-arrival timing.
-            </p>
-            <svg viewBox="0 0 420 96" width="100%" height="96" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Illustrative unusual activity spike timeline">
-              <rect x="0" y="0" width="420" height="96" rx="10" fill="#070910" stroke="rgba(245,158,11,0.28)" />
-              <text x="14" y="22" fill="#FCD34D" font-family="Geist Mono, monospace" font-size="10">ISOLATED BEHAVIORAL SPIKE (DEMO DATA)</text>
-              <rect x="18" y="60" width="22" height="18" rx="3" fill="rgba(110,150,251,0.4)" />
-              <rect x="52" y="58" width="22" height="20" rx="3" fill="rgba(110,150,251,0.4)" />
-              <rect x="86" y="62" width="22" height="16" rx="3" fill="rgba(110,150,251,0.4)" />
-              <rect x="120" y="30" width="22" height="48" rx="3" fill="#EF4444" />
-              <rect x="154" y="34" width="22" height="44" rx="3" fill="#F59E0B" />
-              <rect x="188" y="64" width="22" height="14" rx="3" fill="rgba(110,150,251,0.4)" />
-              <text x="232" y="52" fill="#FCA5A5" font-family="Geist Mono, monospace" font-size="11">Illustrative score: 0.89</text>
-              <text x="232" y="70" fill="#A7ADBE" font-family="Geist Mono, monospace" font-size="10">Escalates to security incident</text>
-            </svg>
-            <div class="feature-tags" aria-label="Verified anomaly indicators">
-              <span class="feature-tag">delete_ratio: elevated</span>
-              <span class="feature-tag">security_mutation_count &ge; 3</span>
-              <span class="feature-tag">inter_arrival_variance</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="card threshold-bar-card reveal">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-            <div>
-              <h3 class="card-title" style="margin-bottom:4px; font-size:17px;">Implemented 12-Feature Vector &amp; Calibrated Score Tiers</h3>
-              <p class="card-text" style="font-size:13.5px;">
-                Features extracted per window: <span class="mono" style="font-size:12px;">total_actions, create_ratio, update_ratio, delete_ratio, read_ratio, security_mutation_count, failed_auth_count, off_hours_ratio, weekend_ratio, distinct_ip_count, distinct_entities_count, inter_arrival_variance</span>.
-              </p>
-            </div>
-          </div>
-          <div class="threshold-scale" aria-label="Implemented anomaly score severity thresholds">
-            <div class="tier-cell">
-              <div class="tier-range tabular">&lt; 0.40</div>
-              <div class="tier-label" style="color:var(--text-muted);">Normal</div>
-            </div>
-            <div class="tier-cell">
-              <div class="tier-range tabular">0.40 – 0.54</div>
-              <div class="tier-label" style="color:#6E96FB;">LOW</div>
-            </div>
-            <div class="tier-cell">
-              <div class="tier-range tabular">0.55 – 0.69</div>
-              <div class="tier-label" style="color:#FCD34D;">MEDIUM</div>
-            </div>
-            <div class="tier-cell">
-              <div class="tier-range tabular">0.70 – 0.84</div>
-              <div class="tier-label" style="color:#F59E0B;">HIGH</div>
-            </div>
-            <div class="tier-cell" style="border-color:rgba(239,68,68,0.35);">
-              <div class="tier-range tabular">&ge; 0.85</div>
-              <div class="tier-label" style="color:#FCA5A5;">CRITICAL</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION 06 — AI INCIDENT INVESTIGATION -->
-    <section id="ai-investigation">
-      <div class="container">
-        <div class="reveal">
-          <div class="section-eyebrow">05 / AI Incident Investigation</div>
-          <h2 class="section-title section-title--wide">From an alert to an evidence-based investigation.</h2>
-          <p class="section-lead">
-            When an operator (<span class="mono" style="font-size:14px; color:#D7DEF0;">AUDITOR</span> or <span class="mono" style="font-size:14px; color:#D7DEF0;">ADMIN</span>) initiates an investigation on an incident, the Express backend triggers a 9-stage LangGraph workflow (<span class="mono" style="font-size:14px; color:#D7DEF0;">Nodes A</span> through <span class="mono" style="font-size:14px; color:#D7DEF0;">I</span>) designed to verify evidence integrity before reasoning and validate model claims afterward.
-          </p>
-        </div>
-
-        <div class="phases-grid reveal">
-          <div class="card phase-card">
-            <div class="phase-header">
-              <h3 class="card-title" style="margin:0;">1. Evidence Preparation</h3>
-              <span class="phase-num">NODES A – D</span>
-            </div>
-            <ul class="stage-list">
-              <li class="stage-item">
-                <span class="stage-node-badge">A</span>
-                <div><strong>Select Incident</strong><span>Targets the operator-selected incident context.</span></div>
-              </li>
-              <li class="stage-item">
-                <span class="stage-node-badge">B</span>
-                <div><strong>Collect Evidence</strong><span>Loads linked audit logs, anomaly snapshots, and features.</span></div>
-              </li>
-              <li class="stage-item">
-                <span class="stage-node-badge">C</span>
-                <div><strong>Normalize Evidence</strong><span>Assigns deterministic hash IDs (<span class="mono" style="display:inline; color:#D7DEF0;">EVD-AUD-*</span>, <span class="mono" style="display:inline; color:#D7DEF0;">EVD-ANOM-*</span>).</span></div>
-              </li>
-              <li class="stage-item">
-                <span class="stage-node-badge">D</span>
-                <div><strong>Correlate Evidence</strong><span>Builds actor timelines, action frequencies, and distinct IPs.</span></div>
-              </li>
-            </ul>
-          </div>
-
-          <div class="card phase-card" style="border-color: var(--border-strong);">
-            <div class="phase-header">
-              <h3 class="card-title" style="margin:0;">2. Integrity &amp; Reasoning</h3>
-              <span class="phase-num">NODES E – G</span>
-            </div>
-            <ul class="stage-list">
-              <li class="stage-item">
-                <span class="stage-node-badge">E</span>
-                <div><strong>Pre-LLM Integrity Check</strong><span>Verifies non-empty anchor evidence; aborts if invalid.</span></div>
-              </li>
-              <li class="stage-item">
-                <span class="stage-node-badge">F</span>
-                <div><strong>Groq AI Reasoning</strong><span>Isolates untrusted logs in XML boundary tags for structured JSON reasoning.</span></div>
-              </li>
-              <li class="stage-item">
-                <span class="stage-node-badge">G</span>
-                <div><strong>Post-LLM Claim Verification</strong><span>Checks every cited <span class="mono" style="display:inline; color:#D7DEF0;">evidence_id</span>; rejects invented or uncited IDs.</span></div>
-              </li>
-            </ul>
-          </div>
-
-          <div class="card phase-card">
-            <div class="phase-header">
-              <h3 class="card-title" style="margin:0;">3. Investigation Output</h3>
-              <span class="phase-num">NODES H – I</span>
-            </div>
-            <ul class="stage-list">
-              <li class="stage-item">
-                <span class="stage-node-badge">H</span>
-                <div><strong>Report Generation</strong><span>Synthesizes summary, verified findings, root cause, and remediations.</span></div>
-              </li>
-              <li class="stage-item">
-                <span class="stage-node-badge">I</span>
-                <div><strong>Finalize Investigation</strong><span>Records grounding stats, status (<span class="mono" style="display:inline; color:#D7DEF0;">COMPLETED</span> or <span class="mono" style="display:inline; color:#D7DEF0;">FAILED</span>), and persisted report.</span></div>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div class="claims-grid reveal" aria-label="Verified claim classifications">
-          <div class="card">
-            <span class="status-pill status-pill--success" style="margin-bottom:10px;">DIRECT_OBSERVATION</span>
-            <h3 class="card-title" style="font-size:17px;">Direct Observation</h3>
-            <p class="card-text" style="font-size:14px;">Factual statement grounded in collected records. Must explicitly cite at least one verified <span class="mono" style="font-size:12px;">evidence_id</span> or it is marked <span class="mono" style="font-size:12px;">UNSUPPORTED</span>.</p>
-          </div>
-          <div class="card">
-            <span class="status-pill status-pill--blue" style="margin-bottom:10px;">SUPPORTED_INFERENCE</span>
-            <h3 class="card-title" style="font-size:17px;">Supported Inference</h3>
-            <p class="card-text" style="font-size:14px;">Analytical conclusion drawn across multiple correlated evidence events, timestamps, or actor patterns.</p>
-          </div>
-          <div class="card">
-            <span class="status-pill status-pill--warn" style="margin-bottom:10px;">HYPOTHESIS</span>
-            <h3 class="card-title" style="font-size:17px;">Hypothesis</h3>
-            <p class="card-text" style="font-size:14px;">Candidate root cause or attack pattern surfaced for human operator review where additional context may be needed.</p>
-          </div>
-        </div>
-
-        <div class="grounding-callout reveal">
-          <span>AI-generated reasoning is evaluated deterministically against collected evidence IDs rather than presented as unquestionable fact.</span>
-          <span class="mono" style="font-size:12px; color:#6E96FB;">Operator-Initiated · POST /api/v1/incidents/:id/investigate</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION 07 — EXPLORE BY USER ROLE -->
-    <section id="roles">
-      <div class="container">
-        <div class="roles-header-row reveal">
-          <div>
-            <div class="section-eyebrow">06 / Role-Based Access Control</div>
-            <h2 class="section-title section-title--wide">One platform. Different responsibilities.</h2>
-            <p class="section-lead">
-              Every API route validates JWT identity, active account status (<span class="mono" style="font-size:13.5px; color:#D7DEF0;">ACTIVE</span>), and role clearance alongside PostgreSQL Row-Level Security policies. Switch roles below to inspect actual boundaries.
-            </p>
-          </div>
-          <span class="demo-badge">INTERACTIVE DEMO</span>
-        </div>
-
-        <div class="role-tabs" role="tablist" aria-label="Select user role">
-          <button type="button" class="role-tab" role="tab" id="tab-ADMIN" aria-selected="true" aria-controls="role-panel" data-role="ADMIN">ADMIN</button>
-          <button type="button" class="role-tab" role="tab" id="tab-AUDITOR" aria-selected="false" aria-controls="role-panel" data-role="AUDITOR">AUDITOR</button>
-          <button type="button" class="role-tab" role="tab" id="tab-USER" aria-selected="false" aria-controls="role-panel" data-role="USER">USER</button>
-        </div>
-
-        <div class="role-stage" id="role-panel" role="tabpanel" aria-labelledby="tab-ADMIN">
-          <!-- Populated dynamically from verified RBAC map via local JS -->
-          <div>
-            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
-              <span class="status-pill status-pill--blue" id="roleBadge">ADMIN CLEARANCE</span>
-              <span class="mono" style="font-size:11.5px; color:var(--text-dim);" id="roleRouteScope">All Application Routes</span>
-            </div>
-            <h3 class="card-title" style="font-size:24px;" id="roleTitle">System &amp; Security Administrator</h3>
-            <p class="card-text" id="roleDescription"></p>
-            <ul class="role-perm-list" id="rolePerms"></ul>
-          </div>
-
-          <div class="sim-ui" aria-label="Simulated role interface preview">
-            <div class="sim-ui-bar">
-              <span id="simBarTitle">SIMULATED CONSOLE · ADMIN</span>
-              <span class="demo-badge" style="padding:2px 8px; font-size:10px;">INTERACTIVE DEMO</span>
-            </div>
-            <div class="sim-ui-body">
-              <div class="sim-sidebar" id="simSidebar"></div>
-              <div class="sim-main">
-                <div style="font-family:var(--font-mono); font-size:11px; color:var(--text-dim); text-transform:uppercase;" id="simSectionTitle"></div>
-                <div id="simActivities" style="display:grid; gap:8px;"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION 08 — SECURITY DASHBOARD -->
-    <section id="dashboard-preview">
-      <div class="container">
-        <div class="reveal">
-          <div class="section-eyebrow">07 / Security Dashboard</div>
-          <h2 class="section-title section-title--wide">Everything important. One clear overview.</h2>
-          <p class="section-lead">
-            For <span class="mono" style="font-size:14px; color:#D7DEF0;">ADMIN</span> and <span class="mono" style="font-size:14px; color:#D7DEF0;">AUDITOR</span> operators, the operations dashboard consolidates key platform counters, chronological audit events, and prioritized unresolved incidents in one compact workspace.
-          </p>
-        </div>
-
-        <div class="dash-frame reveal" aria-label="Simulated Audit Logger dashboard overview">
-          <div class="dash-topbar">
-            <div style="display:flex; align-items:center; gap:12px;">
-              <strong style="font-size:15px;">Operations Overview</strong>
-              <span class="status-pill status-pill--success">Illustrative View</span>
-            </div>
-            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-              <span class="demo-badge">DEMO DATA</span>
-              <span class="mono" style="font-size:11px; color:var(--text-dim);">Simulated values — not live system telemetry</span>
-            </div>
-          </div>
-
-          <div class="kpi-grid">
-            <div class="kpi-card">
-              <div class="kpi-label">Audit Events Today</div>
-              <div class="kpi-value tabular">128</div>
-              <div class="kpi-sub">DEMO DATA · UTC midnight</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Active Incidents</div>
-              <div class="kpi-value tabular" style="color:#FCA5A5;">3</div>
-              <div class="kpi-sub">DEMO DATA · OPEN / IN_INVESTIGATION</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Unreviewed Alerts</div>
-              <div class="kpi-value tabular" style="color:#FCD34D;">7</div>
-              <div class="kpi-sub">DEMO DATA · DETECTED anomalies</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Active Investigations</div>
-              <div class="kpi-value tabular" style="color:#6E96FB;">1</div>
-              <div class="kpi-sub">DEMO DATA · LangGraph RUNNING</div>
-            </div>
-          </div>
-
-          <div class="dash-split">
-            <div class="dash-panel">
-              <div class="dash-panel-head">
-                <strong style="font-size:14px;">Audit Stream (Sample)</strong>
-                <span class="demo-badge" style="padding:2px 8px; font-size:10px;">DEMO DATA</span>
-              </div>
-              <div class="dash-row">
+            <!-- Documents -->
+            <div class="ws-block">
+              <div class="block-head">
                 <div>
-                  <span class="mono" style="color:#FCD34D; font-size:12px; margin-right:8px;">UPDATE</span>
-                  <span>Q3 Access Governance Policy</span>
+                  <h3 class="block-title">Sample documents</h3>
+                  <p class="block-sub" id="docAccessHint"></p>
                 </div>
-                <span class="mono" style="font-size:11px; color:var(--text-dim);">2m ago</span>
-              </div>
-              <div class="dash-row">
-                <div>
-                  <span class="mono" style="color:#6E96FB; font-size:12px; margin-right:8px;">CREATE</span>
-                  <span>Vendor Security Review</span>
+                <div class="block-tools">
+                  <label class="check-inline" id="includeDeletedWrap">
+                    <input type="checkbox" id="includeDeletedToggle" />
+                    <span>Show deleted</span>
+                  </label>
+                  <button type="button" class="btn btn-primary btn-sm" id="addDocBtn">New document</button>
                 </div>
-                <span class="mono" style="font-size:11px; color:var(--text-dim);">18m ago</span>
               </div>
-              <div class="dash-row">
-                <div>
-                  <span class="mono" style="color:#FCA5A5; font-size:12px; margin-right:8px;">SOFT_DELETE</span>
-                  <span>Legacy Draft Archive</span>
-                </div>
-                <span class="mono" style="font-size:11px; color:var(--text-dim);">1h ago</span>
-              </div>
+              <div class="doc-list" id="docList"></div>
             </div>
 
-            <div class="dash-panel">
-              <div class="dash-panel-head">
-                <strong style="font-size:14px;">Incident Severity &amp; Triage</strong>
-                <span class="demo-badge" style="padding:2px 8px; font-size:10px;">DEMO DATA</span>
-              </div>
-              <div class="severity-bars">
-                <div class="sev-row">
-                  <span style="color:#FCA5A5;">CRITICAL</span>
-                  <div class="sev-track"><div class="sev-fill" style="width:28%; background:#EF4444;"></div></div>
-                  <span class="tabular" style="text-align:right;">2</span>
+            <!-- C. Audit Activity -->
+            <div class="ws-block">
+              <div class="block-head">
+                <div>
+                  <h3 class="block-title">Audit activity</h3>
+                  <p class="block-sub">Mutations record automatically. Viewing a document does not create a mutation log.</p>
                 </div>
-                <div class="sev-row">
-                  <span style="color:#F59E0B;">HIGH</span>
-                  <div class="sev-track"><div class="sev-fill" style="width:45%; background:#F59E0B;"></div></div>
-                  <span class="tabular" style="text-align:right;">3</span>
-                </div>
-                <div class="sev-row">
-                  <span style="color:#6E96FB;">MEDIUM</span>
-                  <div class="sev-track"><div class="sev-fill" style="width:28%; background:#6E96FB;"></div></div>
-                  <span class="tabular" style="text-align:right;">2</span>
-                </div>
+                <span class="mono tabular" style="font-size:12px; color:var(--text-muted);" id="auditCountLabel"></span>
               </div>
-              <div class="dash-row">
-                <span style="font-size:12.5px;">SIMULATED INCIDENT · Off-hours mutation burst</span>
-                <span class="status-pill status-pill--blue">IN_INVESTIGATION</span>
+              <div id="auditContainer"></div>
+            </div>
+
+            <!-- D. Unusual Activity Detection -->
+            <div class="ws-block" id="anomalyBlock">
+              <div class="block-head">
+                <div>
+                  <h3 class="block-title">Unusual activity detection</h3>
+                  <p class="block-sub">Simulated scenario comparing timing, action types, and mutation frequency against baseline activity.</p>
+                </div>
+                <button type="button" class="btn btn-amber btn-sm" id="triggerAnomalyBtn">Simulate unusual activity</button>
               </div>
+              <div class="timeline-svg-wrap" id="timelineChart"></div>
+              <div id="anomalyAlertSlot"></div>
+            </div>
+
+            <!-- E. Incident & Investigation -->
+            <div class="ws-block" id="incidentBlock">
+              <div class="block-head">
+                <div>
+                  <h3 class="block-title">Incident &amp; investigation</h3>
+                  <p class="block-sub">Illustrative triage flow distinguishing observations, inferences, and hypotheses.</p>
+                </div>
+                <span class="mono" style="font-size:11.5px; color:var(--text-muted);" id="incidentStatusBadge"></span>
+              </div>
+              <div id="incidentSlot"></div>
             </div>
           </div>
-        </div>
       </div>
     </section>
 
-    <!-- SECTION 09 — CLOSING & PROJECT INFO -->
-    <section id="project-info">
-      <div class="container">
-        <div class="closing-box reveal">
-          <div class="section-eyebrow">08 / Project Summary &amp; Stack</div>
-          <h2 class="section-title section-title--wide">Visibility into activity. Confidence in investigation.</h2>
-          <p class="section-lead">
-            Audit Logger connects audit integrity, anomaly detection, and evidence-based incident investigation in one platform.
-          </p>
-
-          <div class="stack-grid" aria-label="Verified technology stack">
-            <div class="stack-item">
-              <strong>React 18 &amp; Vite</strong>
-              <span>Role-scoped SPA frontend</span>
-            </div>
-            <div class="stack-item">
-              <strong>Node.js &amp; Express</strong>
-              <span>REST + SSE API gateway</span>
-            </div>
-            <div class="stack-item">
-              <strong>Python &amp; FastAPI</strong>
-              <span>ML &amp; workflow microservice</span>
-            </div>
-            <div class="stack-item">
-              <strong>Isolation Forest</strong>
-              <span>Scikit-learn 12D detection</span>
-            </div>
-            <div class="stack-item">
-              <strong>LangGraph</strong>
-              <span>9-node investigation graph</span>
-            </div>
-            <div class="stack-item">
-              <strong>Groq</strong>
-              <span>Structured JSON reasoning</span>
-            </div>
-            <div class="stack-item">
-              <strong>Supabase PostgreSQL</strong>
-              <span>RLS, Auth, Storage &amp; triggers</span>
-            </div>
-          </div>
-
-          <div style="margin-top:32px; display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
-            <a
-              href="https://github.com/Santhu7718/Audit-logger"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="btn btn-primary"
-            >
-              View Repository on GitHub
-            </a>
-            <a href="#roles" class="btn btn-secondary">Revisit Role Explorer</a>
-          </div>
+    <!-- Closing Band -->
+    <section id="closing" class="closing-sheet">
+      <div class="container closing-inner">
+        <div>
+          <h2>Inspect the full repository.</h2>
+          <p>Document lifecycle auditing, role-scoped access control, behavioural anomaly scoring, and grounded incident investigation.</p>
         </div>
+        <a
+          href="https://github.com/Santhu7718/Audit-logger"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn btn-dark btn-lg"
+        >
+          View on GitHub
+        </a>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <div style="display:flex; align-items:center; gap:10px;">
-        <span class="brand-mark" aria-hidden="true" style="width:26px; height:26px;">
-          <svg viewBox="0 0 64 64" width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M32 7L10 55H21.5L32 31L39.5 47.5H50.5L32 7Z" fill="#4F7CFE" />
-            <circle cx="40.5" cy="38.5" r="5.5" fill="#1C2BFF" />
-            <rect x="33" y="46" width="23" height="9" fill="#6E96FB" />
-          </svg>
-        </span>
-        <strong style="color:#FFFFFF;">Audit Logger</strong>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <strong style="color:var(--paper-ink); font-weight:600;">Audit Logger</strong>
         <span>·</span>
-        <span>MIT License (2026)</span>
+        <span>MIT License</span>
       </div>
-
-      <div>React · Express · FastAPI · Isolation Forest · LangGraph · Groq · Supabase PostgreSQL</div>
-
-      <div>
-        <a
-          href="https://github.com/Santhu7718/Audit-logger"
-          target="_blank"
-          rel="noopener noreferrer"
-          style="color:var(--accent-soft);"
-        >
-          github.com/Santhu7718/Audit-logger
-        </a>
-      </div>
+      <a href="#top" style="color:var(--paper-ink); font-weight:500;">Back to top</a>
     </div>
   </footer>
 
+  <!-- Document Create / Edit Dialog -->
+  <dialog class="demo-dialog" id="docFormDialog" aria-labelledby="docFormTitle">
+    <div class="dialog-head">
+      <h3 id="docFormTitle">New document</h3>
+      <button type="button" class="btn btn-ghost btn-sm" id="docFormClose" aria-label="Close dialog">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <div class="file-drop" id="localUploadBox">
+        <label for="localFileInput" style="font-size:12.5px; color:var(--text-secondary); font-weight:500;">
+          Optional: pick a local file (.txt, .md, .json, .csv, .pdf) for browser-only preview
+        </label>
+        <input type="file" id="localFileInput" accept=".txt,.md,.json,.csv,.pdf" style="font-size:12.5px; color:var(--text-secondary);" />
+        <span id="localFileStatus" class="mono" style="font-size:11px; color:var(--text-muted);">Local preview only — no file leaves your browser.</span>
+      </div>
+
+      <div class="field-group">
+        <label for="docTitleInput">Document title</label>
+        <input type="text" id="docTitleInput" class="field-input" maxlength="120" placeholder="e.g. Incident Response Checklist" />
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div class="field-group">
+          <label for="docStatusInput">Status</label>
+          <select id="docStatusInput" class="field-input">
+            <option value="DRAFT">DRAFT</option>
+            <option value="IN_REVIEW">IN_REVIEW</option>
+            <option value="PUBLISHED">PUBLISHED</option>
+            <option value="ARCHIVED">ARCHIVED</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="docClassInput">Classification</label>
+          <select id="docClassInput" class="field-input">
+            <option value="INTERNAL">INTERNAL</option>
+            <option value="CONFIDENTIAL">CONFIDENTIAL</option>
+            <option value="PUBLIC">PUBLIC</option>
+            <option value="WORKING_PAPER">WORKING_PAPER</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label for="docContentInput">Notes / preview</label>
+        <textarea id="docContentInput" class="field-input" rows="3" maxlength="500" placeholder="Short sample document notes..."></textarea>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-secondary" id="docFormCancel">Cancel</button>
+      <button type="button" class="btn btn-primary" id="docFormSave">Save document</button>
+    </div>
+  </dialog>
+
+  <!-- View Document Dialog -->
+  <dialog class="demo-dialog" id="docViewDialog" aria-labelledby="docViewTitle">
+    <div class="dialog-head">
+      <h3 id="docViewTitle">Document details</h3>
+      <button type="button" class="btn btn-ghost btn-sm" id="docViewClose" aria-label="Close dialog">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="dialog-body" id="docViewBody"></div>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-secondary" id="docViewDone">Close</button>
+    </div>
+  </dialog>
+
+  <!-- Confirmation Dialog -->
+  <dialog class="demo-dialog" id="confirmDialog" aria-labelledby="confirmTitle">
+    <div class="dialog-head">
+      <h3 id="confirmTitle">Confirm action</h3>
+      <button type="button" class="btn btn-ghost btn-sm" id="confirmClose" aria-label="Close dialog">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="dialog-body" id="confirmBody"></div>
+    <div class="dialog-foot">
+      <button type="button" class="btn btn-secondary" id="confirmCancel">Cancel</button>
+      <button type="button" class="btn btn-primary" id="confirmOk">Confirm</button>
+    </div>
+  </dialog>
+
   <script>
     (function () {
-      // 1. Mobile navigation menu
+      // =====================================================================
+      // 1. Mobile Navigation
+      // =====================================================================
       const navToggle = document.getElementById('navToggle');
       const mobileMenu = document.getElementById('mobileMenu');
 
@@ -2342,246 +1220,1502 @@
 
       if (navToggle && mobileMenu) {
         navToggle.addEventListener('click', function () {
-          const isOpen = mobileMenu.classList.contains('is-open');
-          if (isOpen) {
-            closeMobileMenu();
-          } else {
+          const open = mobileMenu.classList.contains('is-open');
+          if (open) closeMobileMenu();
+          else {
             mobileMenu.classList.add('is-open');
             mobileMenu.removeAttribute('hidden');
             navToggle.setAttribute('aria-expanded', 'true');
           }
         });
-
         mobileMenu.querySelectorAll('a').forEach(function (link) {
           link.addEventListener('click', closeMobileMenu);
         });
-
         document.addEventListener('keydown', function (e) {
           if (e.key === 'Escape') closeMobileMenu();
         });
       }
 
-      // 2. Role Explorer (100% local static showcase state verified against RBAC & RLS)
-      const ROLE_DATA = {
+      // =====================================================================
+      // 2. Single Coherent Local State (Verified RBAC + Audit Semantics)
+      // =====================================================================
+      const ROLES = {
         ADMIN: {
-          badge: 'ADMIN CLEARANCE',
-          routeScope: 'Routes: /dashboard · /agent · /documents · /audit-logs · /incidents · /admin/users',
-          title: 'System & Security Administrator',
-          description: 'Full operational oversight across identity lifecycle administration, role assignment, document governance, immutable audit logs, ML batch processing, and AI incident investigations.',
-          permissions: [
-            { allowed: true, text: 'Invite USER or AUDITOR accounts, suspend/reactivate accounts, and update roles via /admin/users (cannot self-suspend or demote last active Admin).' },
-            { allowed: true, text: 'Inspect immutable audit_logs, JSON diffs, and correlation traces across all actors.' },
-            { allowed: true, text: 'View anomaly detections, trigger manual ML window ingestion (/api/v1/ml/process-batch), escalate incidents, and run LangGraph investigations.' },
-            { allowed: true, text: 'Read, update, soft-delete, or permanently delete documents (including deleted records via includeDeleted).' },
-            { allowed: true, text: 'Use AI Security Agent with full Admin operational and profile directory context.' }
-          ],
-          nav: [
-            { label: 'Dashboard', state: 'active' },
-            { label: 'AI Agent', state: 'normal' },
-            { label: 'Documents', state: 'normal' },
-            { label: 'Audit Logs', state: 'normal' },
-            { label: 'Incidents & AI', state: 'normal' },
-            { label: 'User Admin', state: 'normal' }
-          ],
-          sectionTitle: 'DEMO DATA · Example Admin Actions',
-          activities: [
-            { tag: 'INVITE', color: 'status-pill--blue', text: 'Dispatched AUDITOR onboarding invitation', time: 'DEMO DATA' },
-            { tag: 'ROLE_CHANGE', color: 'status-pill--warn', text: 'Updated workspace member role clearance', time: 'DEMO DATA' },
-            { tag: 'ML_BATCH', color: 'status-pill--success', text: 'Processed pending audit ingestion window', time: 'DEMO DATA' }
-          ]
+          actorId: 'demo-admin-01',
+          actorName: 'Demo Admin',
+          summary: 'Reads all records including soft-deleted items, edits or deletes any document, inspects audit logs, and investigates incidents.',
+          docHint: 'Full access across active and deleted records (simulated ADMIN).',
+          canAudit: true,
+          canSecurity: true,
+          canIncludeDeleted: true,
+          canHardDelete: true
         },
         AUDITOR: {
-          badge: 'AUDITOR CLEARANCE',
-          routeScope: 'Routes: /dashboard · /agent · /documents · /audit-logs · /incidents (User Admin locked)',
-          title: 'Security & Compliance Auditor',
-          description: 'Dedicated forensic visibility into audit history, document revisions, ML anomaly detections, and LangGraph AI incident investigations—strictly separated from administrative account control.',
-          permissions: [
-            { allowed: true, text: 'Query paginated audit_logs with actor, action, entity, date, and correlationId filters (/audit-logs).' },
-            { allowed: true, text: 'Monitor Operations Security Dashboard counters, audit stream, and prioritized incident details.' },
-            { allowed: true, text: 'Inspect anomaly detections, escalate anomalies into incidents, update assigned incidents, and initiate LangGraph AI investigations.' },
-            { allowed: true, text: 'View all non-deleted workspace documents and revision diffs; create or edit own documents.' },
-            { allowed: false, text: 'Blocked from User Administration (/admin/users), role changes, and permanent deletion of other users’ documents.' }
-          ],
-          nav: [
-            { label: 'Dashboard', state: 'active' },
-            { label: 'AI Agent', state: 'normal' },
-            { label: 'Documents', state: 'normal' },
-            { label: 'Audit Logs', state: 'normal' },
-            { label: 'Incidents & AI', state: 'normal' },
-            { label: 'User Admin', state: 'locked' }
-          ],
-          sectionTitle: 'DEMO DATA · Example Auditor Activities',
-          activities: [
-            { tag: 'INVESTIGATE', color: 'status-pill--blue', text: 'Initiated 9-node LangGraph report generation', time: 'DEMO DATA' },
-            { tag: 'AUDIT_DIFF', color: 'status-pill--success', text: 'Reviewed before/after document state transition', time: 'DEMO DATA' },
-            { tag: 'ESCALATE', color: 'status-pill--critical', text: 'Promoted CRITICAL anomaly into active incident', time: 'DEMO DATA' }
-          ]
+          actorId: 'demo-auditor-02',
+          actorName: 'Demo Auditor',
+          summary: 'Reads all active documents, authors working papers, modifies only own records, inspects audit logs, and investigates incidents.',
+          docHint: 'Reads all active records; modifies or restores only own working papers.',
+          canAudit: true,
+          canSecurity: true,
+          canIncludeDeleted: false,
+          canHardDelete: false
         },
         USER: {
-          badge: 'USER CLEARANCE',
-          routeScope: 'Routes: /dashboard (Workspace) · /agent (Scoped) · /documents',
-          title: 'Document Workspace Member',
-          description: 'Scoped to collaborative document authoring and version tracking. Row-Level Security keeps global audit logs, anomaly detections, security incidents, and user management completely inaccessible.',
-          permissions: [
-            { allowed: true, text: 'View Document Workspace metrics (Accessible, Draft, In Review, Published documents) on /dashboard.' },
-            { allowed: true, text: 'Read PUBLISHED documents and own DRAFT/IN_REVIEW documents; view version history diffs.' },
-            { allowed: true, text: 'Create, update, soft-delete own documents, and upload/download attachments via signed URLs.' },
-            { allowed: true, text: 'Ask the AI Agent questions scoped strictly to accessible workspace documents.' },
-            { allowed: false, text: 'Blocked (403 Forbidden & RLS denied) from /audit-logs, /incidents, /anomalies, and /admin/users.' }
-          ],
-          nav: [
-            { label: 'Dashboard', state: 'active' },
-            { label: 'AI Agent', state: 'normal' },
-            { label: 'Documents', state: 'normal' },
-            { label: 'Audit Logs', state: 'locked' },
-            { label: 'Incidents & AI', state: 'locked' },
-            { label: 'User Admin', state: 'locked' }
-          ],
-          sectionTitle: 'DEMO DATA · Example User Workspace Activities',
-          activities: [
-            { tag: 'PUBLISHED', color: 'status-pill--success', text: 'Reviewed updated compliance specification', time: 'DEMO DATA' },
-            { tag: 'DRAFT', color: 'status-pill--warn', text: 'Edited own draft policy and created revision v2', time: 'DEMO DATA' },
-            { tag: 'ATTACHMENT', color: 'status-pill--blue', text: 'Uploaded supporting PDF attachment', time: 'DEMO DATA' }
-          ]
+          actorId: 'demo-user-03',
+          actorName: 'Demo Member',
+          summary: 'Reads published records and own drafts, modifies only own records, and cannot access audit logs or security incidents.',
+          docHint: 'Reads published documents and own drafts only.',
+          canAudit: false,
+          canSecurity: false,
+          canIncludeDeleted: false,
+          canHardDelete: false
         }
       };
 
-      const roleTabs = Array.from(document.querySelectorAll('.role-tab'));
-      const rolePanel = document.getElementById('role-panel');
-      const roleBadge = document.getElementById('roleBadge');
-      const roleRouteScope = document.getElementById('roleRouteScope');
-      const roleTitle = document.getElementById('roleTitle');
-      const roleDescription = document.getElementById('roleDescription');
-      const rolePerms = document.getElementById('rolePerms');
-      const simBarTitle = document.getElementById('simBarTitle');
-      const simSidebar = document.getElementById('simSidebar');
-      const simSectionTitle = document.getElementById('simSectionTitle');
-      const simActivities = document.getElementById('simActivities');
+      const ALLOWED_LOCAL_EXTS = ['.txt', '.md', '.json', '.csv', '.pdf'];
 
-      function renderRole(roleKey) {
-        const data = ROLE_DATA[roleKey];
-        if (!data) return;
+      function createInitialState() {
+        return {
+          role: 'ADMIN',
+          includeDeleted: false,
+          hasUserChanges: false,
+          nextDocNum: 4,
+          nextEvtNum: 4,
+          lastMutationKind: null,
+          documents: [
+            {
+              id: 'doc-demo-101',
+              title: 'Q3 Access Governance Policy',
+              docType: 'Policy Document',
+              status: 'PUBLISHED',
+              classification: 'INTERNAL',
+              ownerId: 'demo-admin-01',
+              ownerName: 'Demo Admin',
+              version: 2,
+              deleted: false,
+              updatedAt: '09:15:10',
+              content: 'Standard quarterly access review rules and periodic credential hygiene guidelines.'
+            },
+            {
+              id: 'doc-demo-102',
+              title: 'Compliance Audit Working Paper',
+              docType: 'Working Paper',
+              status: 'IN_REVIEW',
+              classification: 'WORKING_PAPER',
+              ownerId: 'demo-auditor-02',
+              ownerName: 'Demo Auditor',
+              version: 1,
+              deleted: false,
+              updatedAt: '10:02:44',
+              content: 'Sampling notes for document change tracking and exception verification.'
+            },
+            {
+              id: 'doc-demo-103',
+              title: 'Draft Data Retention Notes',
+              docType: 'Standard Document',
+              status: 'DRAFT',
+              classification: 'CONFIDENTIAL',
+              ownerId: 'demo-user-03',
+              ownerName: 'Demo Member',
+              version: 1,
+              deleted: false,
+              updatedAt: '10:48:19',
+              content: 'Working draft outlining archival periods for operational records.'
+            }
+          ],
+          auditEvents: [
+            {
+              id: 'evt-demo-003',
+              action: 'CREATE',
+              actorName: 'Demo Member',
+              actorRole: 'USER',
+              resource: 'Draft Data Retention Notes',
+              summary: 'Created draft document (v1)',
+              timestamp: '10:48:19',
+              isAnomaly: false
+            },
+            {
+              id: 'evt-demo-002',
+              action: 'CREATE',
+              actorName: 'Demo Auditor',
+              actorRole: 'AUDITOR',
+              resource: 'Compliance Audit Working Paper',
+              summary: 'Created working paper (v1)',
+              timestamp: '10:02:44',
+              isAnomaly: false
+            },
+            {
+              id: 'evt-demo-001',
+              action: 'UPDATE',
+              actorName: 'Demo Admin',
+              actorRole: 'ADMIN',
+              resource: 'Q3 Access Governance Policy',
+              summary: 'Updated status DRAFT -> PUBLISHED (v2)',
+              timestamp: '09:15:10',
+              isAnomaly: false
+            }
+          ],
+          anomalyTriggered: false,
+          incidentOpened: false,
+          investigationRevealed: false
+        };
+      }
 
-        roleTabs.forEach(function (tab) {
-          const selected = tab.getAttribute('data-role') === roleKey;
-          tab.setAttribute('aria-selected', String(selected));
-        });
+      let state = createInitialState();
+      let editingDocId = null;
+      let pendingLocalAttachment = null;
+      let feedbackTimer = null;
+      const networkSubscribers = [];
 
-        if (rolePanel) rolePanel.setAttribute('aria-labelledby', 'tab-' + roleKey);
-        roleBadge.textContent = data.badge;
-        roleRouteScope.textContent = data.routeScope;
-        roleTitle.textContent = data.title;
-        roleDescription.textContent = data.description;
-        simBarTitle.textContent = 'SIMULATED CONSOLE · ' + roleKey;
-        simSectionTitle.textContent = data.sectionTitle;
+      function nowTimeStr() {
+        return new Date().toTimeString().slice(0, 8);
+      }
 
-        rolePerms.innerHTML = '';
-        data.permissions.forEach(function (perm) {
-          const li = document.createElement('li');
-          li.className = 'role-perm-item';
-          const icon = document.createElement('span');
-          icon.className = 'role-perm-icon ' + (perm.allowed ? 'role-perm-icon--allow' : 'role-perm-icon--deny');
-          icon.setAttribute('aria-hidden', 'true');
-          icon.textContent = perm.allowed ? '✓' : '✕';
-          const span = document.createElement('span');
-          span.textContent = perm.text;
-          li.appendChild(icon);
-          li.appendChild(span);
-          rolePerms.appendChild(li);
-        });
-
-        simSidebar.innerHTML = '';
-        data.nav.forEach(function (item) {
-          const div = document.createElement('div');
-          div.className = 'sim-nav-item ' + (
-            item.state === 'active'
-              ? 'sim-nav-item--active'
-              : item.state === 'locked'
-                ? 'sim-nav-item--locked'
-                : 'sim-nav-item--normal'
-          );
-          const nameSpan = document.createElement('span');
-          nameSpan.textContent = item.label;
-          div.appendChild(nameSpan);
-          if (item.state === 'locked') {
-            const lockSpan = document.createElement('span');
-            lockSpan.className = 'mono';
-            lockSpan.style.fontSize = '10px';
-            lockSpan.textContent = '403';
-            div.appendChild(lockSpan);
-          }
-          simSidebar.appendChild(div);
-        });
-
-        simActivities.innerHTML = '';
-        data.activities.forEach(function (act) {
-          const row = document.createElement('div');
-          row.className = 'sim-activity-row';
-          const left = document.createElement('div');
-          left.style.display = 'flex';
-          left.style.alignItems = 'center';
-          left.style.gap = '10px';
-          left.style.flexWrap = 'wrap';
-
-          const pill = document.createElement('span');
-          pill.className = 'status-pill ' + act.color;
-          pill.textContent = act.tag;
-
-          const txt = document.createElement('span');
-          txt.style.color = '#E2E7F5';
-          txt.textContent = act.text;
-
-          const right = document.createElement('span');
-          right.className = 'mono';
-          right.style.fontSize = '10.5px';
-          right.style.color = '#737B91';
-          right.textContent = act.time;
-
-          left.appendChild(pill);
-          left.appendChild(txt);
-          row.appendChild(left);
-          row.appendChild(right);
-          simActivities.appendChild(row);
+      function getVisibleDocuments() {
+        const r = state.role;
+        const callerId = ROLES[r].actorId;
+        return state.documents.filter(function (doc) {
+          if (r === 'ADMIN') return state.includeDeleted ? true : !doc.deleted;
+          if (doc.deleted) return false;
+          if (r === 'AUDITOR') return true;
+          return doc.status === 'PUBLISHED' || doc.ownerId === callerId;
         });
       }
 
-      roleTabs.forEach(function (tab, idx) {
+      function canModifyDoc(doc) {
+        if (state.role === 'ADMIN') return true;
+        return doc.ownerId === ROLES[state.role].actorId;
+      }
+
+      function addAuditEvent(action, resource, summary, options) {
+        const opts = options || {};
+        const evtId = 'evt-demo-' + String(state.nextEvtNum).padStart(3, '0');
+        state.nextEvtNum += 1;
+        const roleCfg = ROLES[opts.actorRole || state.role];
+        state.auditEvents.unshift({
+          id: evtId,
+          action: action,
+          actorName: opts.actorName || roleCfg.actorName,
+          actorRole: opts.actorRole || state.role,
+          resource: resource,
+          summary: summary,
+          timestamp: opts.timestamp || nowTimeStr(),
+          isNew: true,
+          isAnomaly: Boolean(opts.isAnomaly)
+        });
+        if (state.auditEvents.length > 24) state.auditEvents.pop();
+        state.lastMutationKind = action;
+      }
+
+      function showFeedback(message, type) {
+        const bar = document.getElementById('feedbackBar');
+        const txt = document.getElementById('feedbackText');
+        if (!bar || !txt) return;
+        bar.className = 'feedback-bar is-visible feedback-bar--' + (type || 'info');
+        txt.textContent = message;
+        if (feedbackTimer) clearTimeout(feedbackTimer);
+        feedbackTimer = setTimeout(function () {
+          bar.classList.remove('is-visible');
+        }, 5500);
+      }
+
+      document.getElementById('feedbackClose').addEventListener('click', function () {
+        document.getElementById('feedbackBar').classList.remove('is-visible');
+      });
+
+      // =====================================================================
+      // 3. Render DOM Views & Sync Network State
+      // =====================================================================
+      function renderRoleBar() {
+        const cfg = ROLES[state.role];
+        document.querySelectorAll('.role-tab').forEach(function (tab) {
+          tab.setAttribute('aria-selected', String(tab.getAttribute('data-role') === state.role));
+        });
+
+        const summaryEl = document.getElementById('roleSummaryBar');
+        summaryEl.textContent = '';
+        const strong = document.createElement('strong');
+        strong.textContent = state.role + ' (' + cfg.actorName + '): ';
+        summaryEl.appendChild(strong);
+        summaryEl.appendChild(document.createTextNode(cfg.summary));
+
+        document.getElementById('docAccessHint').textContent = cfg.docHint;
+        const delWrap = document.getElementById('includeDeletedWrap');
+        const delInput = document.getElementById('includeDeletedToggle');
+        if (cfg.canIncludeDeleted) {
+          delWrap.style.display = 'inline-flex';
+          delInput.checked = state.includeDeleted;
+        } else {
+          delWrap.style.display = 'none';
+          state.includeDeleted = false;
+        }
+      }
+
+      function renderDocuments() {
+        const listEl = document.getElementById('docList');
+        const docs = getVisibleDocuments();
+        listEl.textContent = '';
+
+        if (docs.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'restricted-note';
+          empty.textContent = 'No documents visible under this filter. Create a sample document to generate an audit event.';
+          listEl.appendChild(empty);
+          return;
+        }
+
+        docs.forEach(function (doc) {
+          const editable = canModifyDoc(doc);
+          const row = document.createElement('div');
+          row.className = 'doc-row' + (doc.deleted ? ' is-deleted' : '');
+
+          const info = document.createElement('div');
+          info.className = 'doc-info';
+
+          const titleLine = document.createElement('div');
+          titleLine.className = 'doc-title-line';
+
+          const name = document.createElement('span');
+          name.className = 'doc-name';
+          name.textContent = doc.title;
+          titleLine.appendChild(name);
+
+          const st = document.createElement('span');
+          st.className = 'doc-status-text' + (doc.status === 'PUBLISHED' ? ' is-published' : '');
+          st.textContent = doc.status;
+          titleLine.appendChild(st);
+
+          if (doc.deleted) {
+            const delTag = document.createElement('span');
+            delTag.className = 'doc-status-text is-deleted-tag';
+            delTag.textContent = 'SOFT_DELETED';
+            titleLine.appendChild(delTag);
+          }
+
+          const meta = document.createElement('div');
+          meta.className = 'doc-meta-line tabular';
+          meta.textContent = [doc.docType, doc.classification, doc.ownerName, 'v' + doc.version, doc.updatedAt].join(' · ');
+
+          info.appendChild(titleLine);
+          info.appendChild(meta);
+
+          const actions = document.createElement('div');
+          actions.className = 'doc-actions';
+
+          const viewBtn = document.createElement('button');
+          viewBtn.type = 'button';
+          viewBtn.className = 'btn btn-ghost btn-sm';
+          viewBtn.textContent = 'View';
+          viewBtn.setAttribute('aria-label', 'View ' + doc.title);
+          viewBtn.addEventListener('click', function () { openViewModal(doc.id); });
+          actions.appendChild(viewBtn);
+
+          if (doc.deleted) {
+            if (editable) {
+              const restoreBtn = document.createElement('button');
+              restoreBtn.type = 'button';
+              restoreBtn.className = 'btn btn-secondary btn-sm';
+              restoreBtn.textContent = 'Restore';
+              restoreBtn.addEventListener('click', function () { restoreDocument(doc.id); });
+              actions.appendChild(restoreBtn);
+            }
+          } else {
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'btn btn-ghost btn-sm';
+            editBtn.textContent = 'Edit';
+            editBtn.setAttribute('aria-label', 'Edit ' + doc.title);
+            if (!editable) {
+              editBtn.setAttribute('aria-disabled', 'true');
+              editBtn.style.opacity = '0.45';
+            }
+            editBtn.addEventListener('click', function () {
+              if (!editable) {
+                showFeedback('Restricted under project permissions: ' + state.role + ' can only edit documents owned by ' + ROLES[state.role].actorName + '.', 'warn');
+                return;
+              }
+              openEditModal(doc.id);
+            });
+            actions.appendChild(editBtn);
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn btn-ghost btn-sm';
+            delBtn.textContent = 'Delete';
+            delBtn.setAttribute('aria-label', 'Delete ' + doc.title);
+            if (!editable) {
+              delBtn.setAttribute('aria-disabled', 'true');
+              delBtn.style.opacity = '0.45';
+            }
+            delBtn.addEventListener('click', function () {
+              if (!editable) {
+                showFeedback('Restricted under project permissions: ' + state.role + ' can only delete documents owned by ' + ROLES[state.role].actorName + '.', 'warn');
+                return;
+              }
+              openDeleteConfirm(doc.id);
+            });
+            actions.appendChild(delBtn);
+          }
+
+          row.appendChild(info);
+          row.appendChild(actions);
+          listEl.appendChild(row);
+        });
+      }
+
+      function renderAuditStream() {
+        const container = document.getElementById('auditContainer');
+        const countLabel = document.getElementById('auditCountLabel');
+        container.textContent = '';
+
+        if (!ROLES[state.role].canAudit) {
+          countLabel.textContent = 'Restricted';
+          const box = document.createElement('div');
+          box.className = 'restricted-note';
+          const p = document.createElement('p');
+          p.textContent = 'Audit trail inspection is restricted to AUDITOR and ADMIN roles. Any document actions you perform as USER are still recorded—switch roles to inspect them.';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-secondary btn-sm';
+          btn.textContent = 'Switch to AUDITOR';
+          btn.addEventListener('click', function () { setRole('AUDITOR'); });
+          box.appendChild(p);
+          box.appendChild(btn);
+          container.appendChild(box);
+          return;
+        }
+
+        countLabel.textContent = state.auditEvents.length + ' events';
+        const list = document.createElement('div');
+        list.className = 'audit-stream';
+
+        state.auditEvents.forEach(function (evt) {
+          const item = document.createElement('div');
+          item.className = 'audit-row' + (evt.isAnomaly ? ' is-anomaly' : (evt.isNew ? ' is-new' : ''));
+
+          const act = document.createElement('span');
+          act.className = 'audit-action';
+          act.textContent = evt.action;
+
+          const main = document.createElement('div');
+          main.className = 'audit-main';
+          const res = document.createElement('span');
+          res.className = 'audit-resource';
+          res.textContent = evt.resource;
+          const meta = document.createElement('span');
+          meta.className = 'audit-meta';
+          meta.textContent = evt.actorName + ' [' + evt.actorRole + '] · ' + evt.summary;
+          main.appendChild(res);
+          main.appendChild(meta);
+
+          const tm = document.createElement('span');
+          tm.className = 'audit-time tabular';
+          tm.textContent = evt.timestamp + ' · ' + evt.id;
+
+          item.appendChild(act);
+          item.appendChild(main);
+          item.appendChild(tm);
+          list.appendChild(item);
+
+          evt.isNew = false;
+        });
+
+        container.appendChild(list);
+      }
+
+      function renderAnomalySection() {
+        const chartWrap = document.getElementById('timelineChart');
+        const alertSlot = document.getElementById('anomalyAlertSlot');
+        const triggerBtn = document.getElementById('triggerAnomalyBtn');
+
+        triggerBtn.disabled = state.anomalyTriggered;
+        triggerBtn.textContent = state.anomalyTriggered ? 'Anomaly simulated' : 'Simulate unusual activity';
+
+        const baseBars = [16, 20, 14, 18, 16 + Math.min(state.auditEvents.length * 2, 16)];
+        const spikeHeight = state.anomalyTriggered ? 72 : 18;
+        const allBars = baseBars.concat([spikeHeight]);
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(svgNS, 'svg');
+        svg.setAttribute('viewBox', '0 0 430 104');
+        svg.setAttribute('width', '100%');
+        svg.setAttribute('height', '104');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('role', 'img');
+        svg.setAttribute('aria-label', 'Activity frequency timeline');
+
+        const baseLine = document.createElementNS(svgNS, 'line');
+        baseLine.setAttribute('x1', '0');
+        baseLine.setAttribute('y1', '84');
+        baseLine.setAttribute('x2', '430');
+        baseLine.setAttribute('y2', '84');
+        baseLine.setAttribute('stroke', 'rgba(243,246,250,0.12)');
+        baseLine.setAttribute('stroke-width', '1');
+        svg.appendChild(baseLine);
+
+        allBars.forEach(function (h, i) {
+          const rect = document.createElementNS(svgNS, 'rect');
+          rect.setAttribute('x', String(8 + i * 70));
+          rect.setAttribute('y', String(84 - h));
+          rect.setAttribute('width', '42');
+          rect.setAttribute('height', String(h));
+          rect.setAttribute('rx', '3');
+          const isAnomBar = i === 5 && state.anomalyTriggered;
+          rect.setAttribute('fill', isAnomBar ? '#F59E0B' : '#4F7CFE');
+          rect.setAttribute('fill-opacity', isAnomBar ? '0.9' : '0.45');
+          svg.appendChild(rect);
+        });
+
+        const lblLeft = document.createElementNS(svgNS, 'text');
+        lblLeft.setAttribute('x', '8');
+        lblLeft.setAttribute('y', '99');
+        lblLeft.setAttribute('fill', '#6C7790');
+        lblLeft.setAttribute('font-family', 'IBM Plex Mono, monospace');
+        lblLeft.setAttribute('font-size', '10');
+        lblLeft.textContent = 'Baseline daytime windows';
+
+        const lblRight = document.createElementNS(svgNS, 'text');
+        lblRight.setAttribute('x', '318');
+        lblRight.setAttribute('y', '99');
+        lblRight.setAttribute('fill', state.anomalyTriggered ? '#FCD34D' : '#6C7790');
+        lblRight.setAttribute('font-family', 'IBM Plex Mono, monospace');
+        lblRight.setAttribute('font-size', '10');
+        lblRight.textContent = state.anomalyTriggered ? 'Off-hours burst' : 'Latest window';
+
+        svg.appendChild(lblLeft);
+        svg.appendChild(lblRight);
+        chartWrap.textContent = '';
+        chartWrap.appendChild(svg);
+
+        alertSlot.textContent = '';
+        if (!state.anomalyTriggered) return;
+
+        const callout = document.createElement('div');
+        callout.className = 'alert-strip';
+
+        const topLine = document.createElement('div');
+        topLine.className = 'alert-strip-head';
+        const strong = document.createElement('strong');
+        strong.style.fontSize = '13.5px';
+        strong.style.color = '#FCD34D';
+        strong.textContent = 'Flagged: concentrated off-hours mutations';
+        const tag = document.createElement('span');
+        tag.className = 'tag tag-amber';
+        tag.textContent = 'SIMULATED ANOMALY · HIGH';
+        topLine.appendChild(strong);
+        topLine.appendChild(tag);
+
+        const desc = document.createElement('p');
+        desc.textContent = 'Detected an off-hours spike in document deletions and rapid status updates under Demo Member relative to baseline windows.';
+
+        callout.appendChild(topLine);
+        callout.appendChild(desc);
+
+        if (!state.incidentOpened) {
+          if (ROLES[state.role].canSecurity) {
+            const openBtn = document.createElement('button');
+            openBtn.type = 'button';
+            openBtn.className = 'btn btn-primary btn-sm';
+            openBtn.style.alignSelf = 'flex-start';
+            openBtn.textContent = 'Open related incident';
+            openBtn.addEventListener('click', openIncidentFromAnomaly);
+            callout.appendChild(openBtn);
+          } else {
+            const note = document.createElement('p');
+            note.style.color = '#FCD34D';
+            note.textContent = 'Incident review requires AUDITOR or ADMIN role.';
+            callout.appendChild(note);
+          }
+        }
+        alertSlot.appendChild(callout);
+      }
+
+      function renderIncidentSection() {
+        const slot = document.getElementById('incidentSlot');
+        const statusBadge = document.getElementById('incidentStatusBadge');
+        slot.textContent = '';
+        statusBadge.textContent = '';
+
+        if (!ROLES[state.role].canSecurity) {
+          const box = document.createElement('div');
+          box.className = 'restricted-note';
+          const p = document.createElement('p');
+          p.textContent = 'Incident triage and AI-assisted investigation are restricted to AUDITOR and ADMIN roles.';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-secondary btn-sm';
+          btn.textContent = 'Switch to AUDITOR';
+          btn.addEventListener('click', function () { setRole('AUDITOR'); });
+          box.appendChild(p);
+          box.appendChild(btn);
+          slot.appendChild(box);
+          return;
+        }
+
+        if (!state.anomalyTriggered) {
+          const empty = document.createElement('div');
+          empty.className = 'restricted-note';
+          empty.textContent = 'No simulated incident active. Trigger Simulate unusual activity above to generate an anomaly.';
+          slot.appendChild(empty);
+          return;
+        }
+
+        if (!state.incidentOpened) {
+          const pending = document.createElement('div');
+          pending.className = 'restricted-note';
+          const p = document.createElement('p');
+          p.textContent = 'An unusual activity alert was raised. Open the related simulated incident to review evidence and run the walkthrough investigation.';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-primary btn-sm';
+          btn.textContent = 'Open related incident';
+          btn.addEventListener('click', openIncidentFromAnomaly);
+          pending.appendChild(p);
+          pending.appendChild(btn);
+          slot.appendChild(pending);
+          return;
+        }
+
+        statusBadge.textContent = state.investigationRevealed ? 'IN_INVESTIGATION · ILLUSTRATIVE' : 'OPEN · HIGH';
+        statusBadge.style.color = state.investigationRevealed ? 'var(--accent-soft)' : 'var(--amber-text)';
+
+        const headBlock = document.createElement('div');
+        const titleEl = document.createElement('div');
+        titleEl.style.fontSize = '14.5px';
+        titleEl.style.fontWeight = '600';
+        titleEl.textContent = 'Unusual off-hours document burst';
+        const subEl = document.createElement('p');
+        subEl.className = 'block-sub';
+        subEl.style.marginTop = '4px';
+        subEl.textContent = 'SIMULATED INCIDENT · Category: SUSPICIOUS_MUTATION · Linked to 3 burst events';
+        headBlock.appendChild(titleEl);
+        headBlock.appendChild(subEl);
+        slot.appendChild(headBlock);
+
+        const evList = document.createElement('ul');
+        evList.className = 'evidence-list';
+        const anomalyEvents = state.auditEvents.filter(function (e) { return e.isAnomaly; }).slice(0, 3);
+        anomalyEvents.forEach(function (ev) {
+          const li = document.createElement('li');
+          li.className = 'evidence-row';
+          const left = document.createElement('span');
+          left.textContent = ev.action + ' · ' + ev.resource + ' (' + ev.actorName + ')';
+          const right = document.createElement('span');
+          right.className = 'mono tabular';
+          right.style.fontSize = '11.5px';
+          right.style.color = 'var(--text-muted)';
+          right.textContent = ev.timestamp + ' · ' + ev.id;
+          li.appendChild(left);
+          li.appendChild(right);
+          evList.appendChild(li);
+        });
+        slot.appendChild(evList);
+
+        if (!state.investigationRevealed) {
+          const invBtn = document.createElement('button');
+          invBtn.type = 'button';
+          invBtn.className = 'btn btn-primary btn-sm';
+          invBtn.style.alignSelf = 'flex-start';
+          invBtn.textContent = 'Explore investigation';
+          invBtn.addEventListener('click', revealInvestigation);
+          slot.appendChild(invBtn);
+        } else {
+          const prog = document.createElement('div');
+          prog.className = 'inv-progress';
+          prog.textContent = '1. Evidence collected -> 2. Activities linked -> 3. Claims checked -> 4. Illustrative findings';
+          slot.appendChild(prog);
+
+          const findings = document.createElement('div');
+          findings.className = 'findings-list';
+          [
+            {
+              label: 'Direct Observation',
+              tagCls: 'tag',
+              text: 'Three mutation and soft-delete events occurred off-hours (02:14:08–02:14:39) under Demo Member across Draft Data Retention Notes, Q3 Access Governance Policy, and Vendor Access Matrix.'
+            },
+            {
+              label: 'Supported Inference',
+              tagCls: 'tag tag-accent',
+              text: 'The correlated records share one actor context and depart from baseline daytime authoring frequency.'
+            },
+            {
+              label: 'Hypothesis',
+              tagCls: 'tag tag-amber',
+              text: 'Pattern may reflect unintended bulk edits or unauthorized session usage; operator verification of session history is recommended.'
+            }
+          ].forEach(function (item) {
+            const row = document.createElement('div');
+            row.className = 'finding-row';
+            const tag = document.createElement('span');
+            tag.className = item.tagCls;
+            tag.style.alignSelf = 'flex-start';
+            tag.textContent = item.label;
+            const p = document.createElement('p');
+            p.textContent = item.text;
+            row.appendChild(tag);
+            row.appendChild(p);
+            findings.appendChild(row);
+          });
+          slot.appendChild(findings);
+        }
+      }
+
+      function updateNetworkCaptionAndFallback() {
+        const cap = document.getElementById('networkCaption');
+        const activeDocs = state.documents.filter(function (d) { return !d.deleted; }).length;
+        if (state.investigationRevealed) {
+          cap.textContent = 'Investigation active · Evidence paths mapped across ' + state.auditEvents.length + ' events';
+        } else if (state.incidentOpened) {
+          cap.textContent = 'Simulated incident open · 3 burst events clustered';
+        } else if (state.anomalyTriggered) {
+          cap.textContent = 'Simulated anomaly detected · Off-hours cluster highlighted';
+        } else {
+          cap.textContent = 'Baseline steady · ' + activeDocs + ' active records · ' + state.auditEvents.length + ' events';
+        }
+
+        // Keep static fallback SVG synced cleanly if WebGL is unavailable or reduced-motion active
+        const fallbackNodes = document.getElementById('fallbackNodes');
+        const fallbackEdges = document.getElementById('fallbackEdges');
+        if (fallbackNodes && fallbackEdges) {
+          const svgNS = 'http://www.w3.org/2000/svg';
+          fallbackNodes.textContent = '';
+          fallbackEdges.textContent = '';
+          const total = Math.min(state.auditEvents.length, 10);
+          for (let i = 0; i < total; i += 1) {
+            const ev = state.auditEvents[i];
+            const angle = (i / Math.max(total, 1)) * Math.PI * 2 - Math.PI / 2;
+            const r = ev.isAnomaly ? 92 : 68 + (i % 3) * 14;
+            const x = Math.round(180 + Math.cos(angle) * r);
+            const y = Math.round(135 + Math.sin(angle) * r * 0.78);
+
+            const line = document.createElementNS(svgNS, 'line');
+            line.setAttribute('x1', '180');
+            line.setAttribute('y1', '135');
+            line.setAttribute('x2', String(x));
+            line.setAttribute('y2', String(y));
+            line.setAttribute('stroke', ev.isAnomaly ? 'rgba(245,158,11,0.7)' : 'rgba(110,150,251,0.34)');
+            fallbackEdges.appendChild(line);
+
+            const circle = document.createElementNS(svgNS, 'circle');
+            circle.setAttribute('cx', String(x));
+            circle.setAttribute('cy', String(y));
+            circle.setAttribute('r', ev.isAnomaly ? '5.5' : '4');
+            circle.setAttribute('fill', ev.isAnomaly ? '#F59E0B' : '#6E96FB');
+            fallbackNodes.appendChild(circle);
+          }
+        }
+      }
+
+      function renderAll(triggerPulse) {
+        renderRoleBar();
+        renderDocuments();
+        renderAuditStream();
+        renderAnomalySection();
+        renderIncidentSection();
+        updateNetworkCaptionAndFallback();
+        networkSubscribers.forEach(function (fn) {
+          fn(state, Boolean(triggerPulse));
+        });
+      }
+
+      // =====================================================================
+      // 4. Connected Workspace Actions
+      // =====================================================================
+      function setRole(newRole) {
+        if (!ROLES[newRole]) return;
+        state.role = newRole;
+        showFeedback('Switched simulated role to ' + newRole + ' (' + ROLES[newRole].actorName + ').', 'info');
+        renderAll(false);
+      }
+
+      document.querySelectorAll('.role-tab').forEach(function (tab, idx, all) {
         tab.addEventListener('click', function () {
-          renderRole(tab.getAttribute('data-role'));
+          setRole(tab.getAttribute('data-role'));
         });
         tab.addEventListener('keydown', function (e) {
           let nextIdx = null;
-          if (e.key === 'ArrowRight') nextIdx = (idx + 1) % roleTabs.length;
-          if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + roleTabs.length) % roleTabs.length;
+          if (e.key === 'ArrowRight') nextIdx = (idx + 1) % all.length;
+          if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + all.length) % all.length;
           if (nextIdx !== null) {
             e.preventDefault();
-            roleTabs[nextIdx].focus();
-            renderRole(roleTabs[nextIdx].getAttribute('data-role'));
+            all[nextIdx].focus();
+            setRole(all[nextIdx].getAttribute('data-role'));
           }
         });
       });
 
-      renderRole('ADMIN');
+      document.getElementById('includeDeletedToggle').addEventListener('change', function (e) {
+        state.includeDeleted = Boolean(e.target.checked);
+        renderDocuments();
+      });
 
-      // 3. Subtle reveal-on-scroll (failsafe: immediately visible without motion or IntersectionObserver)
-      const revealEls = Array.from(document.querySelectorAll('.reveal'));
-      if ('IntersectionObserver' in window && document.documentElement.classList.contains('js-reveal')) {
-        const io = new IntersectionObserver(function (entries) {
+      const docFormDialog = document.getElementById('docFormDialog');
+      const docTitleInput = document.getElementById('docTitleInput');
+      const docStatusInput = document.getElementById('docStatusInput');
+      const docClassInput = document.getElementById('docClassInput');
+      const docContentInput = document.getElementById('docContentInput');
+      const localFileInput = document.getElementById('localFileInput');
+      const localFileStatus = document.getElementById('localFileStatus');
+      const localUploadBox = document.getElementById('localUploadBox');
+
+      function closeDocForm() {
+        editingDocId = null;
+        pendingLocalAttachment = null;
+        localFileInput.value = '';
+        if (docFormDialog.open) docFormDialog.close();
+      }
+
+      document.getElementById('addDocBtn').addEventListener('click', function () {
+        editingDocId = null;
+        pendingLocalAttachment = null;
+        document.getElementById('docFormTitle').textContent = state.role === 'AUDITOR' ? 'New working paper' : 'New document';
+        localUploadBox.style.display = 'grid';
+        localFileInput.value = '';
+        localFileStatus.textContent = 'Local preview only — no file leaves your browser.';
+        docTitleInput.value = '';
+        docStatusInput.value = 'DRAFT';
+        docClassInput.value = state.role === 'AUDITOR' ? 'WORKING_PAPER' : 'INTERNAL';
+        docContentInput.value = '';
+        docFormDialog.showModal();
+        docTitleInput.focus();
+      });
+
+      function openEditModal(docId) {
+        const doc = state.documents.find(function (d) { return d.id === docId; });
+        if (!doc) return;
+        editingDocId = docId;
+        document.getElementById('docFormTitle').textContent = 'Edit document';
+        localUploadBox.style.display = 'none';
+        docTitleInput.value = doc.title;
+        docStatusInput.value = doc.status;
+        docClassInput.value = doc.classification || 'INTERNAL';
+        docContentInput.value = doc.content;
+        docFormDialog.showModal();
+        docTitleInput.focus();
+      }
+
+      localFileInput.addEventListener('change', function (e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const lower = file.name.toLowerCase();
+        const isSupported = ALLOWED_LOCAL_EXTS.some(function (ext) { return lower.endsWith(ext); });
+        if (!isSupported) {
+          localFileStatus.textContent = 'Unsupported file type. Allowed: .txt, .md, .json, .csv, .pdf';
+          localFileInput.value = '';
+          pendingLocalAttachment = null;
+          return;
+        }
+        const sizeKb = Math.max(1, Math.round(file.size / 1024));
+        pendingLocalAttachment = { name: file.name, sizeKb: sizeKb };
+        localFileStatus.textContent = 'Local file ready: ' + file.name + ' (' + sizeKb + ' KB)';
+        if (!docTitleInput.value.trim()) {
+          docTitleInput.value = file.name.replace(/\.[^/.]+$/, '');
+        }
+        if (lower.endsWith('.txt') || lower.endsWith('.md') || lower.endsWith('.csv') || lower.endsWith('.json')) {
+          const reader = new FileReader();
+          reader.onload = function () {
+            const snippet = String(reader.result || '').slice(0, 220).trim();
+            if (snippet && !docContentInput.value.trim()) docContentInput.value = snippet;
+          };
+          reader.readAsText(file.slice(0, 1024));
+        } else if (!docContentInput.value.trim()) {
+          docContentInput.value = 'Local sample PDF preview (' + sizeKb + ' KB).';
+        }
+      });
+
+      document.getElementById('docFormSave').addEventListener('click', function () {
+        const title = docTitleInput.value.trim();
+        if (!title) {
+          showFeedback('Document title is required.', 'error');
+          docTitleInput.focus();
+          return;
+        }
+        const roleCfg = ROLES[state.role];
+        const status = docStatusInput.value;
+        const classification = (state.role === 'AUDITOR' && !editingDocId) ? 'WORKING_PAPER' : docClassInput.value;
+        const content = docContentInput.value.trim() || 'Sample demonstration document content.';
+
+        if (editingDocId) {
+          const doc = state.documents.find(function (d) { return d.id === editingDocId; });
+          if (!doc || !canModifyDoc(doc)) {
+            closeDocForm();
+            return;
+          }
+          const prevStatus = doc.status;
+          const prevClass = doc.classification;
+          doc.title = title;
+          doc.status = status;
+          doc.classification = classification;
+          doc.content = content;
+          doc.version += 1;
+          doc.updatedAt = nowTimeStr();
+
+          const changes = [];
+          if (prevStatus !== doc.status) changes.push(prevStatus + ' -> ' + doc.status);
+          if (prevClass !== doc.classification) changes.push(prevClass + ' -> ' + doc.classification);
+          const changeDesc = changes.length ? changes.join(', ') : 'Updated content';
+          addAuditEvent('UPDATE', doc.title, changeDesc + ' (v' + doc.version + ')');
+          showFeedback('Updated "' + doc.title + '" — recorded UPDATE.', 'info');
+        } else {
+          const newId = 'doc-demo-' + (100 + state.nextDocNum);
+          state.nextDocNum += 1;
+          const docType = state.role === 'AUDITOR' ? 'Working Paper' : (pendingLocalAttachment ? 'Uploaded Sample' : 'Standard Document');
+          const newDoc = {
+            id: newId,
+            title: title,
+            docType: docType,
+            status: status,
+            classification: classification,
+            ownerId: roleCfg.actorId,
+            ownerName: roleCfg.actorName,
+            version: 1,
+            deleted: false,
+            updatedAt: nowTimeStr(),
+            content: content
+          };
+          state.documents.unshift(newDoc);
+          const summaryMsg = pendingLocalAttachment
+            ? 'Added local preview "' + pendingLocalAttachment.name + '" (' + status + ')'
+            : 'Created ' + docType.toLowerCase() + ' (' + status + ')';
+          addAuditEvent('CREATE', newDoc.title, summaryMsg);
+          showFeedback('Added "' + newDoc.title + '" — recorded CREATE.', 'info');
+        }
+
+        state.hasUserChanges = true;
+        closeDocForm();
+        renderAll(true);
+      });
+
+      document.getElementById('docFormClose').addEventListener('click', closeDocForm);
+      document.getElementById('docFormCancel').addEventListener('click', closeDocForm);
+
+      const docViewDialog = document.getElementById('docViewDialog');
+      function openViewModal(docId) {
+        const doc = state.documents.find(function (d) { return d.id === docId; });
+        if (!doc) return;
+        const body = document.getElementById('docViewBody');
+        body.textContent = '';
+
+        const header = document.createElement('div');
+        const hTitle = document.createElement('div');
+        hTitle.style.fontSize = '15.5px';
+        hTitle.style.fontWeight = '600';
+        hTitle.textContent = doc.title;
+        const hMeta = document.createElement('div');
+        hMeta.className = 'mono tabular';
+        hMeta.style.fontSize = '11.5px';
+        hMeta.style.color = 'var(--text-muted)';
+        hMeta.style.marginTop = '4px';
+        hMeta.textContent = doc.id + ' · v' + doc.version;
+        header.appendChild(hTitle);
+        header.appendChild(hMeta);
+
+        const metaGrid = document.createElement('div');
+        metaGrid.style.display = 'grid';
+        metaGrid.style.gridTemplateColumns = '1fr 1fr';
+        metaGrid.style.gap = '10px';
+        [
+          ['Status', doc.status],
+          ['Classification', doc.classification],
+          ['Owner', doc.ownerName],
+          ['Last modified', doc.updatedAt]
+        ].forEach(function (pair) {
+          const cell = document.createElement('div');
+          const lbl = document.createElement('span');
+          lbl.style.color = 'var(--text-muted)';
+          lbl.style.fontSize = '11.5px';
+          lbl.style.display = 'block';
+          lbl.textContent = pair[0];
+          const val = document.createElement('span');
+          val.textContent = pair[1];
+          cell.appendChild(lbl);
+          cell.appendChild(val);
+          metaGrid.appendChild(cell);
+        });
+
+        const contentBox = document.createElement('div');
+        contentBox.style.padding = '12px';
+        contentBox.style.borderRadius = '6px';
+        contentBox.style.background = 'var(--bg)';
+        contentBox.style.border = '1px solid var(--border)';
+        contentBox.textContent = doc.content;
+
+        const note = document.createElement('p');
+        note.style.fontSize = '12px';
+        note.style.color = 'var(--text-muted)';
+        note.textContent = 'Viewing a document does not record an audit log event; only mutations are recorded.';
+
+        body.appendChild(header);
+        body.appendChild(metaGrid);
+        body.appendChild(contentBox);
+        body.appendChild(note);
+        docViewDialog.showModal();
+      }
+
+      function closeViewModal() { if (docViewDialog.open) docViewDialog.close(); }
+      document.getElementById('docViewClose').addEventListener('click', closeViewModal);
+      document.getElementById('docViewDone').addEventListener('click', closeViewModal);
+
+      const confirmDialog = document.getElementById('confirmDialog');
+      let pendingConfirmAction = null;
+
+      function openConfirm(title, bodyBuilder, okLabel, okClass, handler) {
+        document.getElementById('confirmTitle').textContent = title;
+        const bodyEl = document.getElementById('confirmBody');
+        bodyEl.textContent = '';
+        if (typeof bodyBuilder === 'function') bodyBuilder(bodyEl);
+        const okBtn = document.getElementById('confirmOk');
+        okBtn.textContent = okLabel || 'Confirm';
+        okBtn.className = 'btn ' + (okClass || 'btn-primary');
+        pendingConfirmAction = handler;
+        confirmDialog.showModal();
+      }
+
+      function closeConfirm() {
+        pendingConfirmAction = null;
+        if (confirmDialog.open) confirmDialog.close();
+      }
+
+      document.getElementById('confirmOk').addEventListener('click', function () {
+        const fn = pendingConfirmAction;
+        closeConfirm();
+        if (typeof fn === 'function') fn();
+      });
+      document.getElementById('confirmClose').addEventListener('click', closeConfirm);
+      document.getElementById('confirmCancel').addEventListener('click', closeConfirm);
+
+      function openDeleteConfirm(docId) {
+        const doc = state.documents.find(function (d) { return d.id === docId; });
+        if (!doc || !canModifyDoc(doc)) return;
+        const isAdmin = ROLES[state.role].canHardDelete;
+
+        openConfirm(
+          'Confirm sample deletion',
+          function (bodyEl) {
+            const p = document.createElement('p');
+            p.appendChild(document.createTextNode('Remove '));
+            const strong = document.createElement('strong');
+            strong.textContent = doc.title;
+            p.appendChild(strong);
+            p.appendChild(document.createTextNode(' from the active demonstration list and record an audit event?'));
+            bodyEl.appendChild(p);
+
+            if (isAdmin) {
+              const lbl = document.createElement('label');
+              lbl.className = 'check-inline';
+              lbl.style.color = '#FCD34D';
+              const chk = document.createElement('input');
+              chk.type = 'checkbox';
+              chk.id = 'permDeleteCheck';
+              const span = document.createElement('span');
+              span.textContent = 'Permanently delete (ADMIN only — bypasses soft delete)';
+              lbl.appendChild(chk);
+              lbl.appendChild(span);
+              bodyEl.appendChild(lbl);
+            }
+          },
+          'Delete document',
+          'btn-amber',
+          function () {
+            const check = document.getElementById('permDeleteCheck');
+            const isPermanent = Boolean(isAdmin && check && check.checked);
+            if (isPermanent) {
+              state.documents = state.documents.filter(function (d) { return d.id !== docId; });
+              addAuditEvent('HARD_DELETE', doc.title, 'Permanently removed sample document');
+              showFeedback('Permanently removed "' + doc.title + '" — recorded HARD_DELETE.', 'info');
+            } else {
+              doc.deleted = true;
+              doc.updatedAt = nowTimeStr();
+              addAuditEvent('SOFT_DELETE', doc.title, 'Marked sample document deleted');
+              showFeedback('Deleted "' + doc.title + '" — recorded SOFT_DELETE.', 'info');
+            }
+            state.hasUserChanges = true;
+            renderAll(true);
+          }
+        );
+      }
+
+      function restoreDocument(docId) {
+        const doc = state.documents.find(function (d) { return d.id === docId; });
+        if (!doc || !canModifyDoc(doc)) return;
+        doc.deleted = false;
+        doc.updatedAt = nowTimeStr();
+        state.hasUserChanges = true;
+        addAuditEvent('RESTORE', doc.title, 'Restored soft-deleted document');
+        showFeedback('Restored "' + doc.title + '" — recorded RESTORE.', 'info');
+        renderAll(true);
+      }
+
+      document.getElementById('triggerAnomalyBtn').addEventListener('click', function () {
+        if (state.anomalyTriggered) return;
+        state.anomalyTriggered = true;
+        state.hasUserChanges = true;
+
+        addAuditEvent('SOFT_DELETE', 'Draft Data Retention Notes', 'Off-hours deletion recorded', {
+          actorName: 'Demo Member',
+          actorRole: 'USER',
+          timestamp: '02:14:08',
+          isAnomaly: true
+        });
+        addAuditEvent('UPDATE', 'Q3 Access Governance Policy', 'Rapid consecutive status edits', {
+          actorName: 'Demo Member',
+          actorRole: 'USER',
+          timestamp: '02:14:22',
+          isAnomaly: true
+        });
+        addAuditEvent('UPDATE', 'Vendor Access Matrix', 'Off-hours metadata modification', {
+          actorName: 'Demo Member',
+          actorRole: 'USER',
+          timestamp: '02:14:39',
+          isAnomaly: true
+        });
+
+        showFeedback('Simulated unusual off-hours spike. Review the alert and network cluster.', 'warn');
+        renderAll(true);
+      });
+
+      function openIncidentFromAnomaly() {
+        if (!ROLES[state.role].canSecurity) {
+          showFeedback('Opening incidents requires AUDITOR or ADMIN role.', 'warn');
+          return;
+        }
+        state.incidentOpened = true;
+        showFeedback('Opened simulated incident from off-hours anomaly cluster.', 'info');
+        renderAll(true);
+      }
+
+      function revealInvestigation() {
+        if (!ROLES[state.role].canSecurity) return;
+        state.investigationRevealed = true;
+        showFeedback('Revealed illustrative investigation findings linked to collected evidence.', 'info');
+        renderAll(true);
+      }
+
+      document.getElementById('resetDemoBtn').addEventListener('click', function () {
+        function doReset() {
+          state = createInitialState();
+          showFeedback('Demonstration reset to baseline state.', 'info');
+          renderAll(true);
+        }
+        if (state.hasUserChanges) {
+          openConfirm(
+            'Reset demonstration',
+            function (bodyEl) {
+              const p = document.createElement('p');
+              p.textContent = 'Restore initial documents, default role, baseline audit stream, and network state?';
+              bodyEl.appendChild(p);
+            },
+            'Reset demo',
+            'btn-primary',
+            doReset
+          );
+        } else {
+          doReset();
+        }
+      });
+
+      renderAll(false);
+
+      // =====================================================================
+      // 5. State-Driven Three.js Activity Network
+      // =====================================================================
+      const stage = document.getElementById('networkStage');
+      const canvas = document.getElementById('networkCanvas');
+      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      function canCreateWebGL() {
+        try {
+          const probe = document.createElement('canvas');
+          return Boolean(window.WebGLRenderingContext && (probe.getContext('webgl2') || probe.getContext('webgl')));
+        } catch (e) {
+          return false;
+        }
+      }
+
+      if (!stage || !canvas || prefersReducedMotion || !canCreateWebGL()) {
+        if (canvas) canvas.hidden = true;
+        return;
+      }
+
+      const MAX_NODES = 18;
+      let startedLoad = false;
+      let inView = false;
+      let rafId = null;
+      let lastFrame = 0;
+      const FRAME_INTERVAL_MS = 33;
+
+      let THREE_LIB = null;
+      let renderer = null;
+      let scene = null;
+      let camera = null;
+      let rootGroup = null;
+      let coreMesh = null;
+      let incidentRing = null;
+      let pulseRing = null;
+      let pulseAge = 99;
+
+      const nodePool = [];
+      let normalLineGeo = null;
+      let normalLines = null;
+      let anomalyLineGeo = null;
+      let anomalyLines = null;
+      let evidenceLineGeo = null;
+      let evidenceLines = null;
+
+      let targetCamZ = 6.2;
+      let targetCamX = 0;
+      let evidenceDrawProgress = 0;
+      let disposables = [];
+
+      function getOrbitCoord(index, isAnomaly, total) {
+        if (isAnomaly) {
+          // Cluster anomalous burst events cohesively in upper-right quadrant
+          const offsets = [
+            [1.62, 0.72, 0.34],
+            [1.24, 1.12, -0.28],
+            [1.92, 0.28, -0.44]
+          ];
+          return offsets[index % offsets.length];
+        }
+        const golden = 2.3999632;
+        const theta = index * golden + 0.4;
+        const radius = 1.7 + (index % 3) * 0.28;
+        const y = ((index % 5) - 2) * 0.28;
+        return [
+          Math.cos(theta) * radius,
+          y,
+          Math.sin(theta) * radius
+        ];
+      }
+
+      function syncSceneFromState(currentState, triggerPulse) {
+        if (!THREE_LIB || !rootGroup) return;
+
+        const events = currentState.auditEvents.slice(0, MAX_NODES);
+        const normPositions = new Float32Array(MAX_NODES * 2 * 3);
+        const anomPositions = new Float32Array(MAX_NODES * 2 * 3);
+        const evPositions = new Float32Array(12 * 2 * 3);
+        let normCount = 0;
+        let anomCount = 0;
+        let anomIdx = 0;
+        const anomalyCoords = [];
+
+        nodePool.forEach(function (entry, i) {
+          if (i < events.length) {
+            const ev = events[i];
+            const isAnom = Boolean(ev.isAnomaly);
+            const coords = getOrbitCoord(isAnom ? anomIdx : i, isAnom, events.length);
+            if (isAnom) {
+              anomIdx += 1;
+              anomalyCoords.push(coords);
+            }
+
+            const wasHidden = !entry.mesh.visible;
+            entry.mesh.visible = true;
+            entry.targetPos.set(coords[0], coords[1], coords[2]);
+            if (!triggerPulse || wasHidden) {
+              entry.mesh.position.set(coords[0], coords[1], coords[2]);
+            }
+            if (triggerPulse && i === 0) {
+              entry.mesh.scale.setScalar(2.1);
+            }
+
+            entry.mesh.material = isAnom
+              ? entry.matAmber
+              : (ev.action.indexOf('DELETE') !== -1 ? entry.matMuted : entry.matBlue);
+
+            if (isAnom) {
+              anomPositions[anomCount * 6] = 0;
+              anomPositions[anomCount * 6 + 1] = 0;
+              anomPositions[anomCount * 6 + 2] = 0;
+              anomPositions[anomCount * 6 + 3] = coords[0];
+              anomPositions[anomCount * 6 + 4] = coords[1];
+              anomPositions[anomCount * 6 + 5] = coords[2];
+              anomCount += 1;
+            } else {
+              normPositions[normCount * 6] = 0;
+              normPositions[normCount * 6 + 1] = 0;
+              normPositions[normCount * 6 + 2] = 0;
+              normPositions[normCount * 6 + 3] = coords[0];
+              normPositions[normCount * 6 + 4] = coords[1];
+              normPositions[normCount * 6 + 5] = coords[2];
+              normCount += 1;
+            }
+          } else {
+            entry.mesh.visible = false;
+          }
+        });
+
+        normalLineGeo.setAttribute('position', new THREE_LIB.BufferAttribute(normPositions, 3));
+        normalLineGeo.setDrawRange(0, normCount * 2);
+        normalLineGeo.attributes.position.needsUpdate = true;
+
+        anomalyLineGeo.setAttribute('position', new THREE_LIB.BufferAttribute(anomPositions, 3));
+        anomalyLineGeo.setDrawRange(0, anomCount * 2);
+        anomalyLineGeo.attributes.position.needsUpdate = true;
+
+        // Incident cluster perimeter ring & camera focus
+        if (incidentRing) {
+          incidentRing.visible = Boolean(currentState.incidentOpened);
+        }
+
+        // Evidence triangulation lines between clustered anomalous nodes
+        let evCount = 0;
+        if (currentState.investigationRevealed && anomalyCoords.length > 1) {
+          for (let a = 0; a < anomalyCoords.length; a += 1) {
+            const next = (a + 1) % anomalyCoords.length;
+            evPositions[evCount * 6] = anomalyCoords[a][0];
+            evPositions[evCount * 6 + 1] = anomalyCoords[a][1];
+            evPositions[evCount * 6 + 2] = anomalyCoords[a][2];
+            evPositions[evCount * 6 + 3] = anomalyCoords[next][0];
+            evPositions[evCount * 6 + 4] = anomalyCoords[next][1];
+            evPositions[evCount * 6 + 5] = anomalyCoords[next][2];
+            evCount += 1;
+          }
+          evidenceLineGeo.setAttribute('position', new THREE_LIB.BufferAttribute(evPositions, 3));
+          evidenceLines.visible = true;
+          evidenceDrawProgress = triggerPulse ? 0 : evCount * 2;
+          if (!triggerPulse) evidenceLineGeo.setDrawRange(0, evCount * 2);
+          evidenceLines.userData.targetVerts = evCount * 2;
+        } else if (evidenceLines) {
+          evidenceLines.visible = false;
+          evidenceLines.userData.targetVerts = 0;
+        }
+
+        // Smooth camera response derived from workflow stage
+        if (currentState.investigationRevealed) {
+          targetCamZ = 5.3;
+          targetCamX = 0.55;
+        } else if (currentState.incidentOpened) {
+          targetCamZ = 5.65;
+          targetCamX = 0.35;
+        } else {
+          targetCamZ = 6.2;
+          targetCamX = 0;
+        }
+
+        if (triggerPulse && pulseRing) {
+          pulseAge = 0;
+          pulseRing.visible = true;
+          pulseRing.scale.setScalar(0.25);
+          pulseRing.material.opacity = 0.65;
+          pulseRing.material.color.setHex(currentState.anomalyTriggered ? 0xF59E0B : 0x6E96FB);
+        }
+      }
+
+      networkSubscribers.push(syncSceneFromState);
+
+      function tick(now) {
+        if (!inView || document.hidden || !renderer || !scene || !camera || !rootGroup) {
+          rafId = null;
+          return;
+        }
+        if (now - lastFrame >= FRAME_INTERVAL_MS) {
+          lastFrame = now;
+          rootGroup.rotation.y += state.incidentOpened ? 0.0011 : 0.002;
+
+          camera.position.x += (targetCamX - camera.position.x) * 0.06;
+          camera.position.z += (targetCamZ - camera.position.z) * 0.06;
+          camera.lookAt(camera.position.x * 0.4, 0, 0);
+
+          nodePool.forEach(function (entry) {
+            if (!entry.mesh.visible) return;
+            entry.mesh.position.lerp(entry.targetPos, 0.14);
+            entry.mesh.scale.lerp(entry.baseScale, 0.12);
+          });
+
+          if (pulseRing && pulseRing.visible) {
+            pulseAge += 0.045;
+            pulseRing.scale.setScalar(0.25 + pulseAge * 2.1);
+            pulseRing.material.opacity = Math.max(0, 0.65 * (1 - pulseAge));
+            if (pulseAge >= 1) pulseRing.visible = false;
+          }
+
+          if (evidenceLines && evidenceLines.visible) {
+            const targetVerts = evidenceLines.userData.targetVerts || 0;
+            if (evidenceDrawProgress < targetVerts) {
+              evidenceDrawProgress = Math.min(targetVerts, evidenceDrawProgress + 0.18);
+              evidenceLineGeo.setDrawRange(0, Math.floor(evidenceDrawProgress));
+            }
+          }
+
+          renderer.render(scene, camera);
+        }
+        rafId = window.requestAnimationFrame(tick);
+      }
+
+      function startLoop() {
+        if (!rafId && inView && !document.hidden && renderer) {
+          lastFrame = 0;
+          rafId = window.requestAnimationFrame(tick);
+        }
+      }
+
+      function stopLoop() {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      }
+
+      function handleResize() {
+        if (!renderer || !camera || !stage) return;
+        const w = stage.clientWidth || 400;
+        const h = stage.clientHeight || 300;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+      }
+
+      function handleVisibility() {
+        if (document.hidden) stopLoop();
+        else startLoop();
+      }
+
+      function cleanupThree() {
+        stopLoop();
+        window.removeEventListener('resize', handleResize);
+        document.removeEventListener('visibilitychange', handleVisibility);
+        disposables.forEach(function (item) {
+          if (item && typeof item.dispose === 'function') item.dispose();
+        });
+        disposables = [];
+        if (renderer) {
+          renderer.dispose();
+          renderer = null;
+        }
+      }
+
+      async function initThree() {
+        if (startedLoad) return;
+        startedLoad = true;
+        try {
+          THREE_LIB = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js');
+          const THREE = THREE_LIB;
+          const w = stage.clientWidth || 400;
+          const h = stage.clientHeight || 300;
+
+          scene = new THREE.Scene();
+          camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 40);
+          camera.position.set(0, 0.55, 6.2);
+          camera.lookAt(0, 0, 0);
+
+          renderer = new THREE.WebGLRenderer({
+            canvas: canvas,
+            alpha: true,
+            antialias: true,
+            powerPreference: 'low-power'
+          });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+          renderer.setSize(w, h, false);
+
+          rootGroup = new THREE.Group();
+          rootGroup.rotation.x = 0.18;
+          scene.add(rootGroup);
+
+          // Restraint orbital ring
+          const ringGeo = new THREE.TorusGeometry(1.95, 0.008, 8, 72);
+          const ringMat = new THREE.MeshBasicMaterial({ color: 0x6E96FB, transparent: true, opacity: 0.2 });
+          const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+          ringMesh.rotation.x = Math.PI / 2;
+          rootGroup.add(ringMesh);
+          disposables.push(ringGeo, ringMat);
+
+          // Central environment core
+          const coreGeo = new THREE.IcosahedronGeometry(0.24, 1);
+          const coreMat = new THREE.MeshBasicMaterial({ color: 0x4F7CFE, wireframe: true, transparent: true, opacity: 0.85 });
+          coreMesh = new THREE.Mesh(coreGeo, coreMat);
+          rootGroup.add(coreMesh);
+          disposables.push(coreGeo, coreMat);
+
+          // Expanding mutation pulse ring (triggers once on user action)
+          const pulseGeo = new THREE.TorusGeometry(0.95, 0.012, 8, 48);
+          const pulseMat = new THREE.MeshBasicMaterial({ color: 0x6E96FB, transparent: true, opacity: 0 });
+          pulseRing = new THREE.Mesh(pulseGeo, pulseMat);
+          pulseRing.rotation.x = Math.PI / 2;
+          pulseRing.visible = false;
+          rootGroup.add(pulseRing);
+          disposables.push(pulseGeo, pulseMat);
+
+          // Incident cluster perimeter ring (visible when incident is opened)
+          const incGeo = new THREE.TorusGeometry(0.74, 0.014, 8, 48);
+          const incMat = new THREE.MeshBasicMaterial({ color: 0xF59E0B, transparent: true, opacity: 0.55 });
+          incidentRing = new THREE.Mesh(incGeo, incMat);
+          incidentRing.position.set(1.58, 0.72, -0.12);
+          incidentRing.rotation.y = -0.35;
+          incidentRing.visible = false;
+          rootGroup.add(incidentRing);
+          disposables.push(incGeo, incMat);
+
+          // Reusable pool for document/audit nodes
+          const nodeGeo = new THREE.SphereGeometry(0.085, 12, 12);
+          const matBlue = new THREE.MeshBasicMaterial({ color: 0x6E96FB });
+          const matAmber = new THREE.MeshBasicMaterial({ color: 0xF59E0B });
+          const matMuted = new THREE.MeshBasicMaterial({ color: 0x6C7790 });
+          disposables.push(nodeGeo, matBlue, matAmber, matMuted);
+
+          for (let i = 0; i < MAX_NODES; i += 1) {
+            const mesh = new THREE.Mesh(nodeGeo, matBlue);
+            mesh.visible = false;
+            rootGroup.add(mesh);
+            nodePool.push({
+              mesh: mesh,
+              matBlue: matBlue,
+              matAmber: matAmber,
+              matMuted: matMuted,
+              targetPos: new THREE.Vector3(),
+              baseScale: new THREE.Vector3(1, 1, 1)
+            });
+          }
+
+          normalLineGeo = new THREE.BufferGeometry();
+          const normalLineMat = new THREE.LineBasicMaterial({ color: 0x6E96FB, transparent: true, opacity: 0.34 });
+          normalLines = new THREE.LineSegments(normalLineGeo, normalLineMat);
+          rootGroup.add(normalLines);
+
+          anomalyLineGeo = new THREE.BufferGeometry();
+          const anomalyLineMat = new THREE.LineBasicMaterial({ color: 0xF59E0B, transparent: true, opacity: 0.68 });
+          anomalyLines = new THREE.LineSegments(anomalyLineGeo, anomalyLineMat);
+          rootGroup.add(anomalyLines);
+
+          evidenceLineGeo = new THREE.BufferGeometry();
+          const evidenceLineMat = new THREE.LineBasicMaterial({ color: 0xFCD34D, transparent: true, opacity: 0.85 });
+          evidenceLines = new THREE.LineSegments(evidenceLineGeo, evidenceLineMat);
+          evidenceLines.visible = false;
+          rootGroup.add(evidenceLines);
+
+          disposables.push(normalLineGeo, normalLineMat, anomalyLineGeo, anomalyLineMat, evidenceLineGeo, evidenceLineMat);
+
+          syncSceneFromState(state, false);
+          stage.classList.add('has-webgl');
+          window.addEventListener('resize', handleResize, { passive: true });
+          document.addEventListener('visibilitychange', handleVisibility);
+          window.addEventListener('pagehide', cleanupThree, { once: true });
+
+          startLoop();
+        } catch (err) {
+          stage.classList.remove('has-webgl');
+          canvas.hidden = true;
+          cleanupThree();
+        }
+      }
+
+      if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver(function (entries) {
           entries.forEach(function (entry) {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('is-visible');
-              io.unobserve(entry.target);
+            inView = entry.isIntersecting;
+            if (inView) {
+              if (!startedLoad) initThree();
+              else startLoop();
+            } else {
+              stopLoop();
             }
           });
-        }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
-
-        revealEls.forEach(function (el) {
-          io.observe(el);
-        });
+        }, { threshold: 0.05 });
+        observer.observe(stage);
       } else {
-        revealEls.forEach(function (el) {
-          el.classList.add('is-visible');
-        });
+        inView = true;
+        initThree();
       }
     })();
   </script>

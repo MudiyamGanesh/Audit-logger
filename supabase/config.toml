@@ -24,8 +24,13 @@ max_client_conn = 100
 
 [auth]
 enabled = true
-site_url = "http://localhost:3000"
-additional_redirect_urls = ["https://localhost:3000"]
+site_url = "https://audit-logger-frontend.vercel.app"
+additional_redirect_urls = [
+  "https://audit-logger-frontend.vercel.app/**",
+  "https://audit-logger-frontend.vercel.app/auth/callback",
+  "http://localhost:3000/**",
+  "http://localhost:3000/auth/callback"
+]
 jwt_expiry = 3600
 enable_signup = false # ADMIN INVITATION-ONLY: Public self-registration disabled
 

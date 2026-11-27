@@ -1,4 +1,15 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import { useAuth } from './AuthContext';
+import { supabase } from '../api/supabaseClient';
+import {
+  DEFAULT_THEME,
+  getSystemPreference,
+  getThemeStorageKey,
+  resolveUserTheme,
+  applyThemeToDocument,
+} from './themeUtils';
+
+export { getThemeStorageKey, resolveUserTheme };
 
 const ThemeContext = createContext({
   theme: 'dark',
@@ -6,49 +17,52 @@ const ThemeContext = createContext({
   setTheme: () => {},
 });
 
-const STORAGE_KEY = 'auditlogger_theme';
-
 export function ThemeProvider({ children }) {
+  let authContext = null;
+  try {
+    authContext = useAuth();
+  } catch {
+    // ThemeProvider used outside AuthProvider (e.g. isolated unit testing)
+    authContext = null;
+  }
+
+  const user = authContext?.user || null;
+  const userId = user?.id || null;
+  const metadataTheme = user?.user_metadata?.theme || user?.metadata?.theme || null;
+
+  // Initialize theme based on current user / anonymous state
   const [theme, setThemeState] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved === 'dark' || saved === 'light') {
-        return saved;
-      }
-    } catch {
-      // Ignore storage errors
-    }
-    // Fall back to OS preference
-    if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
-      return 'light';
-    }
-    return 'dark'; // Default operational theme
+    const initialTheme = resolveUserTheme(userId, metadataTheme);
+    applyThemeToDocument(initialTheme);
+    return initialTheme;
   });
 
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-      root.classList.remove('light');
-    } else {
-      root.classList.add('light');
-      root.classList.remove('dark');
-    }
+  const activeUserIdRef = useRef(userId);
 
-    try {
-      localStorage.setItem(STORAGE_KEY, theme);
-    } catch {
-      // Ignore storage errors
-    }
+  // Synchronize when authenticated user changes (Login, Logout, Switch User)
+  useEffect(() => {
+    activeUserIdRef.current = userId;
+    const targetTheme = resolveUserTheme(userId, metadataTheme);
+    setThemeState(targetTheme);
+    applyThemeToDocument(targetTheme);
+  }, [userId, metadataTheme]);
+
+  // Ensure DOM stays in sync with current theme state
+  useEffect(() => {
+    applyThemeToDocument(theme);
   }, [theme]);
 
-  // Listen to OS preference changes if no manual preference stored
+  // Listen to OS preference changes only when neither user nor anon has an explicit stored preference
   useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     const handleChange = (e) => {
+      const currentKey = getThemeStorageKey(activeUserIdRef.current);
       try {
-        if (!localStorage.getItem(STORAGE_KEY)) {
-          setThemeState(e.matches ? 'dark' : 'light');
+        if (!localStorage.getItem(currentKey)) {
+          const sysTheme = e.matches ? 'dark' : 'light';
+          setThemeState(sysTheme);
+          applyThemeToDocument(sysTheme);
         }
       } catch {
         // Ignore
@@ -58,15 +72,40 @@ export function ThemeProvider({ children }) {
     return () => mediaQuery.removeEventListener('change', handleChange);
   }, []);
 
-  const toggleTheme = () => {
-    setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  };
+  const setTheme = useCallback((newTheme) => {
+    if (newTheme !== 'dark' && newTheme !== 'light') return;
 
-  const setTheme = (newTheme) => {
-    if (newTheme === 'dark' || newTheme === 'light') {
-      setThemeState(newTheme);
+    setThemeState(newTheme);
+    applyThemeToDocument(newTheme);
+
+    const currentUserId = activeUserIdRef.current;
+    const storageKey = getThemeStorageKey(currentUserId);
+
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        localStorage.setItem(storageKey, newTheme);
+      }
+    } catch {
+      // Ignore storage errors
     }
-  };
+
+    // Persist per-user preference to cloud metadata if user is logged in
+    if (currentUserId && supabase?.auth?.updateUser) {
+      supabase.auth.updateUser({
+        data: { theme: newTheme }
+      }).catch((err) => {
+        console.warn('Could not persist theme preference to Supabase user metadata:', err);
+      });
+    }
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setThemeState((prev) => {
+      const nextTheme = prev === 'dark' ? 'light' : 'dark';
+      setTheme(nextTheme);
+      return nextTheme;
+    });
+  }, [setTheme]);
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
@@ -82,3 +121,4 @@ export function useTheme() {
   }
   return context;
 }
+
