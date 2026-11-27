@@ -1,4 +1,24 @@
 export const DEFAULT_THEME = 'dark';
+export const FORCE_LIGHT_PATHS = ['/login', '/signin', '/signup', '/register'];
+
+/**
+ * Checks whether the given route path must always render in light mode
+ */
+export function isForceLightRoute(pathname) {
+  if (!pathname || typeof pathname !== 'string') return false;
+  const normalized = pathname.toLowerCase().replace(/\/+$/, '') || '/';
+  return FORCE_LIGHT_PATHS.includes(normalized);
+}
+
+/**
+ * Resolves the effective theme applied to the document root without mutating the user's saved preference
+ */
+export function resolveEffectiveDocumentTheme(userTheme, pathname) {
+  if (isForceLightRoute(pathname)) {
+    return 'light';
+  }
+  return userTheme === 'light' ? 'light' : DEFAULT_THEME;
+}
 
 /**
  * Resolves system color scheme preference

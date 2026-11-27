@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useState, useCallback, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { supabase } from '../api/supabaseClient';
 import {
@@ -6,16 +7,26 @@ import {
   getSystemPreference,
   getThemeStorageKey,
   resolveUserTheme,
+  resolveEffectiveDocumentTheme,
   applyThemeToDocument,
 } from './themeUtils';
 
-export { getThemeStorageKey, resolveUserTheme };
+export { getThemeStorageKey, resolveUserTheme, resolveEffectiveDocumentTheme };
 
 const ThemeContext = createContext({
   theme: 'dark',
   toggleTheme: () => {},
   setTheme: () => {},
 });
+
+function useOptionalPathname() {
+  try {
+    const location = useLocation();
+    return location?.pathname || '/';
+  } catch {
+    return typeof window !== 'undefined' ? window.location.pathname : '/';
+  }
+}
 
 export function ThemeProvider({ children }) {
   let authContext = null;
@@ -26,6 +37,7 @@ export function ThemeProvider({ children }) {
     authContext = null;
   }
 
+  const pathname = useOptionalPathname();
   const user = authContext?.user || null;
   const userId = user?.id || null;
   const metadataTheme = user?.user_metadata?.theme || user?.metadata?.theme || null;
@@ -33,24 +45,26 @@ export function ThemeProvider({ children }) {
   // Initialize theme based on current user / anonymous state
   const [theme, setThemeState] = useState(() => {
     const initialTheme = resolveUserTheme(userId, metadataTheme);
-    applyThemeToDocument(initialTheme);
+    applyThemeToDocument(resolveEffectiveDocumentTheme(initialTheme, pathname));
     return initialTheme;
   });
 
   const activeUserIdRef = useRef(userId);
+  const activePathnameRef = useRef(pathname);
+  activePathnameRef.current = pathname;
 
   // Synchronize when authenticated user changes (Login, Logout, Switch User)
   useEffect(() => {
     activeUserIdRef.current = userId;
     const targetTheme = resolveUserTheme(userId, metadataTheme);
     setThemeState(targetTheme);
-    applyThemeToDocument(targetTheme);
+    applyThemeToDocument(resolveEffectiveDocumentTheme(targetTheme, activePathnameRef.current));
   }, [userId, metadataTheme]);
 
-  // Ensure DOM stays in sync with current theme state
-  useEffect(() => {
-    applyThemeToDocument(theme);
-  }, [theme]);
+  // Synchronously enforce route-level theme rules (e.g. Login page always light) without mutating saved user theme
+  useLayoutEffect(() => {
+    applyThemeToDocument(resolveEffectiveDocumentTheme(theme, pathname));
+  }, [theme, pathname]);
 
   // Listen to OS preference changes only when neither user nor anon has an explicit stored preference
   useEffect(() => {
@@ -62,7 +76,7 @@ export function ThemeProvider({ children }) {
         if (!localStorage.getItem(currentKey)) {
           const sysTheme = e.matches ? 'dark' : 'light';
           setThemeState(sysTheme);
-          applyThemeToDocument(sysTheme);
+          applyThemeToDocument(resolveEffectiveDocumentTheme(sysTheme, activePathnameRef.current));
         }
       } catch {
         // Ignore
@@ -76,7 +90,7 @@ export function ThemeProvider({ children }) {
     if (newTheme !== 'dark' && newTheme !== 'light') return;
 
     setThemeState(newTheme);
-    applyThemeToDocument(newTheme);
+    applyThemeToDocument(resolveEffectiveDocumentTheme(newTheme, activePathnameRef.current));
 
     const currentUserId = activeUserIdRef.current;
     const storageKey = getThemeStorageKey(currentUserId);
