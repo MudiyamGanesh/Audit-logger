@@ -1,6 +1,11 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert';
-import { getThemeStorageKey, resolveUserTheme } from './themeUtils.js';
+import {
+  getThemeStorageKey,
+  resolveUserTheme,
+  isForceLightRoute,
+  resolveEffectiveDocumentTheme,
+} from './themeUtils.js';
 
 describe('Theme Context: User-Scoped Isolation & Persistence', () => {
   // Mock localStorage in Node.js test environment
@@ -76,6 +81,30 @@ describe('Theme Context: User-Scoped Isolation & Persistence', () => {
     it('defaults safely to dark theme when no preference is saved', () => {
       const resolved = resolveUserTheme('new-user-no-pref', null);
       assert.strictEqual(resolved, 'dark');
+    });
+  });
+
+  describe('Force-Light Route Enforcement (Login Page)', () => {
+    it('identifies login routes requiring forced light mode', () => {
+      assert.strictEqual(isForceLightRoute('/login'), true);
+      assert.strictEqual(isForceLightRoute('/login/'), true);
+      assert.strictEqual(isForceLightRoute('/signin'), true);
+      assert.strictEqual(isForceLightRoute('/signup'), true);
+      assert.strictEqual(isForceLightRoute('/register'), true);
+      assert.strictEqual(isForceLightRoute('/dashboard'), false);
+      assert.strictEqual(isForceLightRoute('/documents'), false);
+    });
+
+    it('forces light mode on /login even when active or anonymous theme is dark', () => {
+      assert.strictEqual(resolveEffectiveDocumentTheme('dark', '/login'), 'light');
+      assert.strictEqual(resolveEffectiveDocumentTheme('dark', '/signin'), 'light');
+      assert.strictEqual(resolveEffectiveDocumentTheme('light', '/login'), 'light');
+    });
+
+    it('preserves user dark preference on non-login routes', () => {
+      assert.strictEqual(resolveEffectiveDocumentTheme('dark', '/dashboard'), 'dark');
+      assert.strictEqual(resolveEffectiveDocumentTheme('dark', '/documents'), 'dark');
+      assert.strictEqual(resolveEffectiveDocumentTheme('light', '/dashboard'), 'light');
     });
   });
 });

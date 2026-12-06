@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
+import { applyThemeToDocument } from '../../../context/themeUtils';
 import { Eye, EyeOff, AlertCircle, CheckCircle2, ArrowRight, User, Mail, Lock } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
@@ -14,6 +15,11 @@ export function LoginPage() {
   const location = useLocation();
 
   const [isFlipped, setIsFlipped] = useState(false);
+
+  // Enforce light mode while LoginPage is active
+  useLayoutEffect(() => {
+    applyThemeToDocument('light');
+  }, []);
 
   // If user arrives with invitation tokens or is already in INVITED state, redirect to accept-invitation
   useEffect(() => {
@@ -313,7 +319,7 @@ export function LoginPage() {
         <div className="space-y-4 my-4">
           <div
             role="status"
-            className="p-3.5 rounded-btn border border-brand-accent/40 bg-dark-accent-subtle flex items-start gap-3 text-xs text-light-text-primary dark:text-dark-text-primary animate-in fade-in"
+            className="p-3.5 rounded-btn border border-brand-accent/40 bg-light-accent-subtle flex items-start gap-3 text-xs text-light-text-primary animate-in fade-in"
           >
             <CheckCircle2 className="w-5 h-5 text-brand-accent shrink-0 mt-0.5" />
             <div className="space-y-1">
