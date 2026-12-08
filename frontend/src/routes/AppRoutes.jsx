@@ -3,6 +3,8 @@ import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-
 import { ProtectedRoute } from './ProtectedRoute';
 import { RoleGuard } from './RoleGuard';
 import { AppLayout } from '../layouts/AppLayout';
+import { DemoProvider } from '../features/demo/DemoContext';
+import { DemoLayout } from '../features/demo/DemoLayout';
 
 // Auth pages
 import { LoginPage } from '../features/auth/pages/LoginPage';
@@ -50,6 +52,46 @@ export function AppRoutes() {
       <Route path="/activation-pending" element={<ActivationPendingPage />} />
       <Route path="/suspended" element={<SuspendedPage />} />
       <Route path="/unauthorized" element={<UnauthorizedPage />} />
+
+      {/* Interactive Project Demo Routes (Admin, Auditor, User role switcher) */}
+      <Route
+        path="/demo"
+        element={
+          <DemoProvider>
+            <DemoLayout />
+          </DemoProvider>
+        }
+      >
+        <Route index element={<Navigate to="/demo/dashboard" replace />} />
+        <Route path="dashboard" element={<DashboardPage />} />
+        <Route path="agent" element={<AgentPage />} />
+        <Route path="documents" element={<DocumentListPage />} />
+        <Route path="documents/:id" element={<DocumentDetailPage />} />
+        <Route
+          path="audit-logs"
+          element={
+            <RoleGuard allowedRoles={['AUDITOR', 'ADMIN']}>
+              <AuditLogPage />
+            </RoleGuard>
+          }
+        />
+        <Route
+          path="incidents"
+          element={
+            <RoleGuard allowedRoles={['AUDITOR', 'ADMIN']}>
+              <IncidentsPage />
+            </RoleGuard>
+          }
+        />
+        <Route
+          path="admin/users"
+          element={
+            <RoleGuard allowedRoles={['ADMIN']}>
+              <UserAdminPage />
+            </RoleGuard>
+          }
+        />
+      </Route>
 
       {/* Protected Routes inside AppLayout */}
       <Route

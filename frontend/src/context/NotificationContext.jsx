@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from './AuthContext';
 import { apiClient } from '../api/client';
+import { DemoContext } from '../features/demo/DemoContext';
 
 const NotificationContext = createContext(null);
 
@@ -111,7 +112,19 @@ export function NotificationProvider({ children }) {
 }
 
 export function useNotifications() {
+  const demo = useContext(DemoContext);
   const ctx = useContext(NotificationContext);
+  if (demo?.isDemoMode) {
+    const unreadCount = demo.notifications.filter((n) => !n.read).length;
+    return {
+      notifications: demo.notifications,
+      unreadCount,
+      isLoading: false,
+      markAsRead: demo.markDemoNotificationRead,
+      markAllAsRead: demo.markAllDemoNotificationsRead,
+      refreshNotifications: () => {},
+    };
+  }
   if (!ctx) {
     return {
       notifications: [],

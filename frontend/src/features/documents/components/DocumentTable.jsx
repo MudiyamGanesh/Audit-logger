@@ -7,6 +7,7 @@ import { TableSkeleton } from '../../../components/common/LoadingSkeleton';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { truncateId, formatRelativeTime } from '../../../utils/formatters';
 import { useAuth } from '../../../context/AuthContext';
+import { useDemo } from '../../demo/DemoContext';
 
 export function DocumentTable({
   documents = [],
@@ -18,6 +19,7 @@ export function DocumentTable({
   onRestore,
 }) {
   const { user, role } = useAuth();
+  const { basePath } = useDemo();
 
   if (isLoading) {
     return <TableSkeleton rows={5} columns={5} />;
@@ -65,7 +67,7 @@ export function DocumentTable({
                   {/* Title & Preview */}
                   <td className="py-3 px-4">
                     <Link
-                      to={`/documents/${doc.id}`}
+                      to={`${basePath}/documents/${doc.id}`}
                       className="font-medium text-light-text-primary dark:text-dark-text-primary hover:text-brand-accent dark:hover:text-brand-accent transition-colors block max-w-xs sm:max-w-sm truncate"
                     >
                       {doc.title}

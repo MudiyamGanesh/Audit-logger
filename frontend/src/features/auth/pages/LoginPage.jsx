@@ -2,7 +2,7 @@ import React, { useState, useEffect, useLayoutEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { applyThemeToDocument } from '../../../context/themeUtils';
-import { Eye, EyeOff, AlertCircle, CheckCircle2, ArrowRight, User, Mail, Lock } from 'lucide-react';
+import { Eye, EyeOff, AlertCircle, CheckCircle2, ArrowRight, User, Mail, Lock, Play } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { CardTitle } from '../../../components/common/Card';
@@ -481,6 +481,28 @@ export function LoginPage() {
           front={loginFace}
           back={signinFace}
         />
+
+        {/* Interactive Project Demo Entry */}
+        <div className="mt-3.5 px-4 py-2.5 rounded-card border border-light-border bg-light-surface-1/85 backdrop-blur-md shadow-light-elevation-1 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-light-text-primary">
+              Explore without an account
+            </p>
+            <p className="text-[10px] font-mono text-light-text-muted truncate">
+              Act as Admin · Auditor · User
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => navigate('/demo/dashboard')}
+            className="shrink-0 h-8 px-3.5 border-brand-accent/40 bg-brand-accent/10 text-brand-accent hover:bg-brand-accent hover:text-white transition-colors font-medium text-xs gap-1.5"
+          >
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span>Demo</span>
+          </Button>
+        </div>
       </div>
     </DrapeBackground>
   );

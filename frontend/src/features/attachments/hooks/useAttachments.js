@@ -1,11 +1,14 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../../api/client';
 import { useToast } from '../../../context/ToastContext';
+import { useDemo } from '../../demo/DemoContext';
 
 export function useAttachments(documentId) {
+  const demo = useDemo();
   return useQuery({
-    queryKey: ['attachments', documentId],
+    queryKey: ['attachments', demo.isDemoMode ? 'demo' : 'live', documentId],
     queryFn: async () => {
+      if (demo.isDemoMode) return [];
       const response = await apiClient.get(`/api/v1/documents/${documentId}/attachments`);
       return response?.attachments || response?.data?.attachments || [];
     },

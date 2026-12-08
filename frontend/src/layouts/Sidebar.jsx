@@ -9,6 +9,7 @@ import {
   PanelLeftClose
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useDemo } from '../features/demo/DemoContext';
 import { cn } from '../utils/cn';
 
 function AgentNavIcon({ className }) {
@@ -23,6 +24,7 @@ function AgentNavIcon({ className }) {
 
 export function Sidebar({ className }) {
   const { role } = useAuth();
+  const { basePath } = useDemo();
   const [isCollapsed, setIsCollapsed] = useState(() => {
     try {
       return localStorage.getItem('audit_logger_sidebar_collapsed') === 'true';
@@ -79,7 +81,7 @@ export function Sidebar({ className }) {
   return (
     <aside
       className={cn(
-        'hidden md:flex flex-col border-r shrink-0 z-20 h-screen select-none transition-all duration-200 ease-in-out',
+        'hidden md:flex flex-col border-r shrink-0 z-20 h-full select-none transition-all duration-200 ease-in-out',
         isCollapsed ? 'w-16' : 'w-60',
         // Dark theme surfaces
         'dark:bg-dark-surface-1 dark:border-dark-border',
@@ -162,7 +164,7 @@ export function Sidebar({ className }) {
             return (
               <NavLink
                 key={item.path}
-                to={item.path}
+                to={`${basePath}${item.path}`}
                 title={isCollapsed ? item.label : undefined}
                 className={({ isActive }) =>
                   cn(

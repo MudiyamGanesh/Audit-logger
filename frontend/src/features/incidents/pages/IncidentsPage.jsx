@@ -30,6 +30,7 @@ import {
 } from '../api/incidentsApi';
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
+import { useDemo } from '../../demo/DemoContext';
 import { cn } from '../../../utils/cn';
 import { MarkdownReportViewer } from '../components/MarkdownReportViewer';
 import { InvestigationListItem } from '../components/InvestigationListItem';
@@ -114,6 +115,7 @@ function formatRelativeTime(val) {
 export function IncidentsPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const demo = useDemo();
   const [searchParams] = useSearchParams();
 
   const [incidents, setIncidents] = useState([]);
@@ -138,6 +140,11 @@ export function IncidentsPage() {
 
   // 1. Load incidents on initial mount - strictly DOES NOT auto-investigate on page open
   const loadIncidents = async () => {
+    if (demo.isDemoMode) {
+      setIncidents(demo.incidents);
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       const res = await fetchIncidents({ limit: 50 });
@@ -152,6 +159,12 @@ export function IncidentsPage() {
   // 2. Load detail helper
   const loadDetail = async (id) => {
     if (!id) return null;
+    if (demo.isDemoMode) {
+      const found = demo.incidents.find((i) => i.id === id) || null;
+      setIncidentDetail(found);
+      setDetailLoading(false);
+      return found;
+    }
     try {
       setDetailLoading(true);
       const data = await fetchIncidentDetails(id);
@@ -172,6 +185,13 @@ export function IncidentsPage() {
 
     setSelectedIncidentId(id);
 
+    if (demo.isDemoMode) {
+      const found = demo.incidents.find((i) => i.id === id) || null;
+      setIncidentDetail(found);
+      setActiveTab('summary');
+      return;
+    }
+
     try {
       setDetailLoading(true);
       const detail = await fetchIncidentDetails(id);
@@ -189,6 +209,13 @@ export function IncidentsPage() {
 
     setInvestigating(true);
     try {
+      if (demo.isDemoMode) {
+        const res = await demo.triggerDemoInvestigation(selectedIncidentId);
+        if (res?.incident) setIncidentDetail(res.incident);
+        setActiveTab('summary');
+        showToast('AI investigation completed', 'success');
+        return;
+      }
       await triggerInvestigation(selectedIncidentId);
       // Concurrently fetch updated detail and refreshed incidents list to eliminate sequential latency
       const [updatedDetail, res] = await Promise.all([
@@ -208,7 +235,7 @@ export function IncidentsPage() {
 
   useEffect(() => {
     loadIncidents();
-  }, []);
+  }, [demo.isDemoMode, demo.incidents]);
 
   // Deep-link integration from Dashboard or Notifications via ?id=...
   useEffect(() => {
@@ -222,12 +249,19 @@ export function IncidentsPage() {
     e.preventDefault();
     try {
       setCreating(true);
-      const created = await createIncident({
-        title: formTitle,
-        description: formDesc,
-        severity: formSeverity,
-        category: formCategory
-      });
+      const created = demo.isDemoMode
+        ? await demo.createDemoIncident({
+            title: formTitle,
+            description: formDesc,
+            severity: formSeverity,
+            category: formCategory,
+          })
+        : await createIncident({
+            title: formTitle,
+            description: formDesc,
+            severity: formSeverity,
+            category: formCategory
+          });
       showToast('Incident created successfully', 'success');
       setIsCreateModalOpen(false);
       setFormTitle('');

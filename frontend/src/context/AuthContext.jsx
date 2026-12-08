@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { supabase } from '../api/supabaseClient';
 import { apiClient } from '../api/client';
 import { ApiError } from '../api/errors';
+import { DemoContext } from '../features/demo/DemoContext';
 
 const AuthContext = createContext(null);
 
@@ -343,7 +344,32 @@ export function AuthProvider({ children }) {
 }
 
 export function useAuth() {
+  const demo = useContext(DemoContext);
   const context = useContext(AuthContext);
+
+  if (demo?.isDemoMode) {
+    return {
+      authState: 'ACTIVE',
+      user: demo.demoUser,
+      session: { access_token: 'demo-token' },
+      authError: null,
+      isAuthenticated: true,
+      isInvited: false,
+      isSuspended: false,
+      isLoading: false,
+      role: demo.demoRole,
+      login: async () => demo.demoUser,
+      signup: async () => ({ user: demo.demoUser }),
+      register: async () => ({ user: demo.demoUser }),
+      loginWithGoogle: async () => {},
+      logout: demo.exitDemo,
+      activateAccount: async () => demo.demoUser,
+      updateDisplayName: async () => demo.demoUser,
+      loadCallerProfile: async () => demo.demoUser,
+      refreshProfile: async () => demo.demoUser,
+    };
+  }
+
   if (!context) {
     throw new Error('useAuth must be used within an AuthProvider');
   }

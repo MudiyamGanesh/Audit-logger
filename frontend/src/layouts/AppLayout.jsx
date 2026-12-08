@@ -5,13 +5,16 @@ import { Topbar } from './Topbar';
 import { MobileNavigation } from './MobileNavigation';
 import { cn } from '../utils/cn';
 
-export function AppLayout() {
+export function AppLayout({ className }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const location = useLocation();
+  const normalizedPath = location.pathname.startsWith('/demo')
+    ? location.pathname.slice(5) || '/dashboard'
+    : location.pathname;
 
   // Resolve breadcrumbs from pathname
   const generateBreadcrumbs = () => {
-    const parts = location.pathname.split('/').filter(Boolean);
+    const parts = normalizedPath.split('/').filter(Boolean);
     const crumbs = [];
 
     if (parts.length === 0 || parts[0] === 'dashboard') {
@@ -36,7 +39,7 @@ export function AppLayout() {
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-light-surface-2 dark:bg-dark-surface-1 text-light-text-primary dark:text-dark-text-primary">
+    <div className={cn("flex h-screen w-screen overflow-hidden bg-light-surface-2 dark:bg-dark-surface-1 text-light-text-primary dark:text-dark-text-primary", className)}>
       {/* Desktop Sidebar */}
       <Sidebar />
 
@@ -56,9 +59,9 @@ export function AppLayout() {
         <main
           className={cn(
             "flex-1 overflow-x-hidden min-h-0",
-            location.pathname.startsWith('/agent') || location.pathname.startsWith('/incidents')
+            normalizedPath.startsWith('/agent') || normalizedPath.startsWith('/incidents')
               ? "overflow-hidden flex flex-col p-3 sm:p-4 lg:p-6"
-              : location.pathname.startsWith('/dashboard') || location.pathname === '/'
+              : normalizedPath.startsWith('/dashboard') || normalizedPath === '/'
               ? "overflow-y-auto lg:overflow-hidden flex flex-col p-3 sm:p-4 lg:p-6"
               : "overflow-y-auto p-3 sm:p-4 lg:p-6"
           )}
@@ -66,8 +69,8 @@ export function AppLayout() {
           <div
             className={cn(
               "max-w-7xl mx-auto w-full",
-              (location.pathname.startsWith('/agent') || location.pathname.startsWith('/incidents')) && "flex-1 min-h-0 flex flex-col h-full",
-              (location.pathname.startsWith('/dashboard') || location.pathname === '/') && "flex-1 min-h-0 flex flex-col lg:h-full"
+              (normalizedPath.startsWith('/agent') || normalizedPath.startsWith('/incidents')) && "flex-1 min-h-0 flex flex-col h-full",
+              (normalizedPath.startsWith('/dashboard') || normalizedPath === '/') && "flex-1 min-h-0 flex flex-col lg:h-full"
             )}
           >
             <Outlet />

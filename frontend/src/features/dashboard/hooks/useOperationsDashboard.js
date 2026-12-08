@@ -2,10 +2,12 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchOperationsDashboard } from '../api/dashboardApi';
 import { supabase } from '../../../api/supabaseClient';
 import { resolveApiUrl } from '../../../api/client';
+import { useDemo } from '../../demo/DemoContext';
 
 const CONFIGURED_API_BASE = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || '';
 
 export function useOperationsDashboard({ enabled = true } = {}) {
+  const demo = useDemo();
   const [data, setData] = useState(null);
   const [isLoading, setIsLoading] = useState(enabled);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -20,6 +22,44 @@ export function useOperationsDashboard({ enabled = true } = {}) {
   const loadData = useCallback(async (isSilent = false) => {
     if (!enabled) {
       setIsLoading(false);
+      return;
+    }
+    if (demo.isDemoMode) {
+      const openIncidents = demo.incidents.filter((i) => i.status !== 'RESOLVED');
+      const activeInvestigations = demo.incidents.filter((i) => i.status === 'INVESTIGATING').length;
+      setData({
+        metrics: {
+          auditEventsToday: demo.auditLogs.length,
+          activeIncidents: openIncidents.length,
+          unreviewedAlerts: openIncidents.filter((i) => i.investigation_status !== 'COMPLETED').length,
+          activeInvestigations,
+        },
+        systemActivity: demo.auditLogs.map((log) => ({
+          id: log.id,
+          sourceType: 'AUDIT_LOG',
+          action: log.action,
+          entityType: log.entity_type,
+          entityId: log.entity_id,
+          author: log.actor_email_snapshot,
+          timestamp: log.timestamp,
+          rawLog: log,
+          link: '/audit-logs',
+        })),
+        needsAttention: openIncidents.map((inc) => ({
+          id: inc.id,
+          incidentId: inc.id,
+          sourceType: 'INCIDENT',
+          sourceId: inc.id,
+          title: inc.title,
+          description: inc.summary,
+          status: inc.severity,
+          timestamp: inc.updated_at || inc.created_at,
+          link: `/incidents?incident=${inc.id}`,
+        })),
+      });
+      setLastUpdated(new Date());
+      setIsLoading(false);
+      setIsRefreshing(false);
       return;
     }
     if (!isSilent) {
@@ -39,12 +79,18 @@ export function useOperationsDashboard({ enabled = true } = {}) {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [enabled]);
+    return;
+  }, [enabled, demo.isDemoMode, demo.auditLogs, demo.incidents]);
 
   // Set up initial load and SSE real-time stream
   useEffect(() => {
     if (!enabled) {
       setIsLoading(false);
+      return;
+    }
+
+    if (demo.isDemoMode) {
+      loadData(false);
       return;
     }
 

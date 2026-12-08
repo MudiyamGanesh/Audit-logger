@@ -1,12 +1,12 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
+import { useAppNavigate } from '../../demo/DemoContext';
 import { Skeleton } from '../../../components/common/LoadingSkeleton';
 import { formatRelativeTime } from '../../../utils/formatters';
 import { formatActor } from './dashboardStyles';
 
 export function SystemActivityFeed({ activity = [], isLoading = false, role, onSelectAuditLog }) {
-  const navigate = useNavigate();
+  const navigate = useAppNavigate();
 
   // If role is explicitly provided, respect it; otherwise inspect activity source type
   const isAuditorOrAdmin = role

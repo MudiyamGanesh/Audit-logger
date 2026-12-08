@@ -2,11 +2,16 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../../api/supabaseClient';
 import { apiClient } from '../../../api/client';
 import { useToast } from '../../../context/ToastContext';
+import { useDemo } from '../../demo/DemoContext';
 
 export function useUsers() {
+  const demo = useDemo();
   return useQuery({
-    queryKey: ['admin-users'],
+    queryKey: ['admin-users', demo.isDemoMode ? 'demo' : 'live', demo.isDemoMode ? demo.users : null],
     queryFn: async () => {
+      if (demo.isDemoMode) {
+        return demo.users;
+      }
       // Query profiles via Supabase RLS (permitted for ADMIN/AUDITOR under is_auditor())
       const { data, error } = await supabase
         .from('profiles')
@@ -26,9 +31,13 @@ export function useUsers() {
 export function useInviteUser() {
   const queryClient = useQueryClient();
   const { addToast } = useToast();
+  const demo = useDemo();
 
   return useMutation({
     mutationFn: async ({ email, role = 'USER', displayName }) => {
+      if (demo.isDemoMode) {
+        return await demo.inviteDemoUser({ email, role, displayName });
+      }
       const response = await apiClient.post('/api/v1/auth/invite', {
         email,
         role,
@@ -69,9 +78,13 @@ export function useInviteUser() {
 export function useSuspendUser() {
   const queryClient = useQueryClient();
   const { addToast } = useToast();
+  const demo = useDemo();
 
   return useMutation({
     mutationFn: async ({ userId, reason }) => {
+      if (demo.isDemoMode) {
+        return await demo.suspendDemoUser({ userId, reason });
+      }
       const response = await apiClient.post('/api/v1/auth/suspend', {
         userId,
         reason,
@@ -100,9 +113,13 @@ export function useSuspendUser() {
 export function useReactivateUser() {
   const queryClient = useQueryClient();
   const { addToast } = useToast();
+  const demo = useDemo();
 
   return useMutation({
     mutationFn: async ({ userId, reason }) => {
+      if (demo.isDemoMode) {
+        return await demo.reactivateDemoUser({ userId, reason });
+      }
       const response = await apiClient.post('/api/v1/auth/reactivate', {
         userId,
         reason,
@@ -131,9 +148,13 @@ export function useReactivateUser() {
 export function useChangeUserRole() {
   const queryClient = useQueryClient();
   const { addToast } = useToast();
+  const demo = useDemo();
 
   return useMutation({
     mutationFn: async ({ userId, role, reason }) => {
+      if (demo.isDemoMode) {
+        return await demo.changeDemoUserRole({ userId, role, reason });
+      }
       const response = await apiClient.patch(`/api/v1/auth/users/${userId}/role`, {
         role,
         reason,
@@ -162,9 +183,13 @@ export function useChangeUserRole() {
 export function useResendInvite() {
   const queryClient = useQueryClient();
   const { addToast } = useToast();
+  const demo = useDemo();
 
   return useMutation({
     mutationFn: async ({ userId, email }) => {
+      if (demo.isDemoMode) {
+        return { email, actionLink: `https://auditlogger.demo/auth/accept-invitation?token=demo-${userId}` };
+      }
       const response = await apiClient.post('/api/v1/auth/invite/resend', {
         userId,
         email,
@@ -204,9 +229,13 @@ export function useResendInvite() {
 export function useRevokeInvite() {
   const queryClient = useQueryClient();
   const { addToast } = useToast();
+  const demo = useDemo();
 
   return useMutation({
     mutationFn: async ({ userId, reason }) => {
+      if (demo.isDemoMode) {
+        return await demo.revokeDemoInvite({ userId, reason });
+      }
       const response = await apiClient.post('/api/v1/auth/invite/revoke', {
         userId,
         reason,

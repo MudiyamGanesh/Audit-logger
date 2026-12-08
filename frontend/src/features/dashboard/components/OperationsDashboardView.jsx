@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
+import { useAppNavigate } from '../../demo/DemoContext';
 import { useOperationsDashboard } from '../hooks/useOperationsDashboard';
 import { useDocuments } from '../../documents/hooks/useDocuments';
 import { PlatformMetricsGrid } from './PlatformMetricsGrid';
@@ -9,7 +9,7 @@ import { NeedsAttentionSection } from './NeedsAttentionSection';
 import { AuditDetailDrawer } from '../../audit/components/AuditDetailDrawer';
 
 export function OperationsDashboardView({ role: propRole }) {
-  const navigate = useNavigate();
+  const navigate = useAppNavigate();
   const { role: contextRole } = useAuth();
   const role = propRole || contextRole || 'USER';
   const isAuditorOrAdmin = role === 'ADMIN' || role === 'AUDITOR';

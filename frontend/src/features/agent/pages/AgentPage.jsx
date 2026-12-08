@@ -15,6 +15,8 @@ import { GenerativeUIRenderer } from '../components/GenerativeUIRenderer';
 import { sendAgentChat, getAgentStatus, MODEL_MAP } from '../api/agentApi';
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
+import { useDemo, useAppNavigate } from '../../demo/DemoContext';
+import { getDemoAgentReply } from '../../demo/demoMockData';
 import { cn } from '../../../utils/cn';
 import {
   Suggestions,
@@ -120,8 +122,9 @@ const USER_QUICK_STARTERS = [
 ];
 
 export function AgentPage() {
-  const navigate = useNavigate();
+  const navigate = useAppNavigate();
   const { user } = useAuth();
+  const demo = useDemo();
   const { showToast } = useToast();
   const isAuditorOrAdmin = user?.role === 'AUDITOR' || user?.role === 'ADMIN';
   const quickStarters = isAuditorOrAdmin ? AUDITOR_QUICK_STARTERS : USER_QUICK_STARTERS;
@@ -134,8 +137,10 @@ export function AgentPage() {
   const abortControllerRef = useRef(null);
 
   useEffect(() => {
-    getAgentStatus().catch(() => {});
-  }, []);
+    if (!demo.isDemoMode) {
+      getAgentStatus().catch(() => {});
+    }
+  }, [demo.isDemoMode]);
 
   const handleCopyMessage = (id, text) => {
     navigator.clipboard.writeText(text);
@@ -175,13 +180,26 @@ export function AgentPage() {
 
       const activeModelId = MODEL_MAP[modelName || selectedModel] || 'openai/gpt-oss-120b';
 
-      const response = await sendAgentChat({
-        messages: historyPayload,
-        model: activeModelId,
-        includeContext,
-        effort: options?.effort || null,
-        signal: options?.signal || controller.signal
-      });
+      let response;
+      if (demo.isDemoMode) {
+        await new Promise((r) => setTimeout(r, 380));
+        const demoReply = getDemoAgentReply(text.trim(), demo.demoRole, demo);
+        response = {
+          message: { content: demoReply.message, genUi: null },
+          model: demoReply.model,
+          contextIncluded: includeContext,
+          toolCalls: demoReply.toolCalls,
+          provider: 'Demo Sandbox AI',
+        };
+      } else {
+        response = await sendAgentChat({
+          messages: historyPayload,
+          model: activeModelId,
+          includeContext,
+          effort: options?.effort || null,
+          signal: options?.signal || controller.signal
+        });
+      }
 
       const assistantMsg = {
         id: `agent-${Date.now()}`,

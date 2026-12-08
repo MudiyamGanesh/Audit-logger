@@ -2,6 +2,7 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { X, Shield, ShieldAlert, LayoutDashboard, FileText, History, Users, LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useDemo } from '../features/demo/DemoContext';
 import { cn } from '../utils/cn';
 
 function AgentNavIcon({ className }) {
@@ -16,6 +17,7 @@ function AgentNavIcon({ className }) {
 
 export function MobileNavigation({ isOpen, onClose }) {
   const { role, user, logout } = useAuth();
+  const { basePath } = useDemo();
 
   const navItems = [
     {
@@ -112,7 +114,7 @@ export function MobileNavigation({ isOpen, onClose }) {
               return (
                 <NavLink
                   key={item.path}
-                  to={item.path}
+                  to={`${basePath}${item.path}`}
                   onClick={onClose}
                   className={({ isActive }) =>
                     cn(

@@ -1,12 +1,20 @@
 import { useState } from 'react';
 import { apiClient } from '../../../api/client';
 import { useToast } from '../../../context/ToastContext';
+import { useDemo } from '../../demo/DemoContext';
 
 export function useAuditExport() {
   const [isExporting, setIsExporting] = useState(false);
   const { addToast } = useToast();
+  const demo = useDemo();
 
   const fetchExportData = async (filters = {}) => {
+    if (demo.isDemoMode) {
+      let filtered = [...demo.auditLogs];
+      if (filters.action && filters.action !== 'ALL') filtered = filtered.filter((l) => l.action === filters.action);
+      if (filters.entityType && filters.entityType !== 'ALL') filtered = filtered.filter((l) => l.entity_type === filters.entityType);
+      return filtered;
+    }
     // Fetch with high limit to ensure comprehensive snapshot
     const params = {
       ...filters,

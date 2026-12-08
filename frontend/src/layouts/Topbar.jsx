@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Menu, LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useAppNavigate } from '../features/demo/DemoContext';
 import { useTheme } from '../context/ThemeContext';
 import { StatusBadge } from '../components/common/Badge';
 import AvatarNotifications from '../components/ui/avatar-notifications';
@@ -9,7 +9,7 @@ import SwitchButton from '@/components/kokonutui/switch-button';
 import { useNotifications } from '../context/NotificationContext';
 
 export function Topbar({ onOpenMobileMenu, breadcrumbs = [] }) {
-  const navigate = useNavigate();
+  const navigate = useAppNavigate();
   const { user, role, logout } = useAuth();
   const { theme, toggleTheme, setTheme } = useTheme();
   const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();

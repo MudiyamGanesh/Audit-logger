@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
+import { useAppNavigate } from '../../demo/DemoContext';
 import {
   ArrowLeft,
   Edit3,
@@ -40,7 +41,7 @@ import { useAuth } from '../../../context/AuthContext';
 
 export function DocumentDetailPage() {
   const { id } = useParams();
-  const navigate = useNavigate();
+  const navigate = useAppNavigate();
   const { user, role } = useAuth();
 
   const [activeTab, setActiveTab] = useState('content'); // 'content' | 'versions' | 'attachments' | 'activity'
